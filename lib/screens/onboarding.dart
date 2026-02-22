@@ -68,7 +68,9 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
             child: Center(
               child: Padding(
                 padding: const EdgeInsets.all(24.0),
-                child: _buildContent(),
+                child: SingleChildScrollView(
+                  child: _buildContent(),
+                ),
               ),
             ),
           ),
@@ -113,7 +115,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
         top: top,
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 0.5, end: 1.0),
-          duration: Duration(seconds: 2),
+          duration: const Duration(seconds: 2),
           curve: Curves.easeInOut,
           builder: (context, value, child) {
             return Container(
@@ -236,7 +238,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
                       ),
                       const SizedBox(height: 16),
                       NeoButton(
-                        variant: NeoButtonVariant.outline,
+                        variant: NeoButtonVariant.primary,
                         size: NeoButtonSize.lg,
                         width: double.infinity,
                         child: const Text('ВЫБРАТЬ ДРУГОЙ'),

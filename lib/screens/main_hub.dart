@@ -198,6 +198,7 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
   Widget _buildTopNavigation() {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         // Menu button
         IconButton(
@@ -206,23 +207,31 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
         ),
 
         // City selector
-        TextButton.icon(
-          onPressed: () {},
-          icon: const Icon(Icons.location_on, color: AppColors.electricCyan, size: 20),
-          label: Row(
-            children: [
-              Text(
-                _city,
-                style: const TextStyle(color: AppColors.white, fontWeight: FontWeight.w500),
-              ),
-              const SizedBox(width: 4),
-              const Icon(Icons.keyboard_arrow_down, color: AppColors.microText, size: 20),
-            ],
+        Flexible(
+          child: TextButton.icon(
+            onPressed: () {},
+            icon: const Icon(Icons.location_on, color: AppColors.electricCyan, size: 20),
+            label: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    _city,
+                    style: const TextStyle(color: AppColors.white, fontWeight: FontWeight.w500),
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                const Icon(Icons.keyboard_arrow_down, color: AppColors.microText, size: 20),
+              ],
+            ),
           ),
         ),
 
         // Notification and profile
         Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Stack(
               children: [
@@ -251,26 +260,41 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
   }
 
   Widget _buildWeatherWidget() {
-    return const GlassCard(
-      padding: EdgeInsets.all(16),
+    return GlassCard(
+      padding: const EdgeInsets.all(16),
       child: Row(
         children: [
-          Icon(Icons.wb_sunny, color: AppColors.electricCyan, size: 32),
-          SizedBox(width: 16),
-          Row(
-            children: [
-              Text('+3°C', style: TextStyle(color: AppColors.white)),
-              SizedBox(width: 24),
-              Text('Закат 18:42', style: TextStyle(color: AppColors.lightGray)),
-              SizedBox(width: 24),
-              Row(
-                children: [
-                  Text('Завтра снег', style: TextStyle(color: AppColors.white)),
-                  SizedBox(width: 4),
-                  Icon(Icons.cloud, color: AppColors.white, size: 16),
-                ],
-              ),
-            ],
+          const Icon(Icons.wb_sunny, color: AppColors.electricCyan, size: 32),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Wrap(
+              spacing: 16.0,
+              runSpacing: 8.0,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text(
+                  '+3°C',
+                  style: TextStyle(
+                    color: AppColors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const Text(
+                  'Закат 18:42',
+                  style: TextStyle(color: AppColors.lightGray),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: const [
+                    Text('Завтра снег', style: TextStyle(color: AppColors.white)),
+                    SizedBox(width: 4),
+                    Icon(Icons.cloud, color: AppColors.white, size: 16),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -473,16 +497,36 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
   }
 
   Widget _buildContextWidgets() {
-    return Row(
-      children: [
-        Expanded(
-          child: _buildParkingWidget(),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: _buildMfcWidget(),
-        ),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Use a breakpoint to switch between layouts
+        final bool isNarrow = constraints.maxWidth < 600;
+
+        if (isNarrow) {
+          // For narrow screens, use a column
+          return Column(
+            children: [
+              _buildParkingWidget(),
+              const SizedBox(height: 16),
+              _buildMfcWidget(),
+            ],
+          );
+        } else {
+          // For wider screens, use a row
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _buildParkingWidget(),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: _buildMfcWidget(),
+              ),
+            ],
+          );
+        }
+      },
     );
   }
 

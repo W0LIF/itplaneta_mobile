@@ -17,7 +17,7 @@ class DocumentList extends StatelessWidget {
         Row(
           children: [
             const Icon(
-              Icons.description,
+              Icons.description_outlined,
               color: AppColors.vibrantPurple,
               size: 20,
             ),
@@ -33,13 +33,23 @@ class DocumentList extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        ...documents.map((doc) => Padding(
-          padding: const EdgeInsets.only(left: 28, bottom: 4),
-          child: Text(
-            '• $doc',
-            style: const TextStyle(color: AppColors.white),
-          ),
-        )),
+        ...documents.map((doc) => ListTile(
+              title: Text(
+                doc,
+                style: const TextStyle(color: AppColors.white, fontSize: 14),
+              ),
+              trailing: const Icon(
+                Icons.arrow_forward_ios,
+                size: 14,
+                color: AppColors.lightGray,
+              ),
+              onTap: () {
+                // Действие при нажатии на документ
+              },
+              contentPadding: const EdgeInsets.only(left: 28.0, right: 16.0),
+              dense: true,
+              visualDensity: VisualDensity.compact,
+            )),
       ],
     );
   }
