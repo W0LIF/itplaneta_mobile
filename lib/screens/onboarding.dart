@@ -11,13 +11,24 @@ class Onboarding extends StatefulWidget {
 }
 
 class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
-  final String city = 'Самара';
-  final String district = 'Октябрьский район';
-  final String street = 'улица Ново-Садовая';
+  String selectedCity = 'Самара';
+  bool showCitySelector = false;
+
+  final List<CityData> cities = [
+    CityData('Москва', 'Центральный район', 'Тверская улица'),
+    CityData('Санкт-Петербург', 'Невский район', 'Невский проспект'),
+    CityData('Самара', 'Октябрьский район', 'улица Ново-Садовая'),
+  ];
 
   late final AnimationController _mapAnimationController;
   late final AnimationController _pinAnimationController;
   late final AnimationController _contentAnimationController;
+  late final AnimationController _selectorAnimationController;
+
+  CityData get currentCity => cities.firstWhere(
+        (c) => c.name == selectedCity,
+    orElse: () => cities[2],
+  );
 
   @override
   void initState() {
@@ -37,6 +48,11 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
       vsync: this,
       duration: const Duration(milliseconds: 800),
     )..forward();
+
+    _selectorAnimationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
   }
 
   @override
@@ -44,11 +60,31 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     _mapAnimationController.dispose();
     _pinAnimationController.dispose();
     _contentAnimationController.dispose();
+    _selectorAnimationController.dispose();
     super.dispose();
   }
 
   void _handleConfirm() {
     Navigator.pushReplacementNamed(context, AppRouter.hub);
+  }
+
+  void _toggleCitySelector() {
+    setState(() {
+      showCitySelector = !showCitySelector;
+      if (showCitySelector) {
+        _selectorAnimationController.forward();
+      } else {
+        _selectorAnimationController.reverse();
+      }
+    });
+  }
+
+  void _selectCity(String cityName) {
+    setState(() {
+      selectedCity = cityName;
+      showCitySelector = false;
+      _selectorAnimationController.reverse();
+    });
   }
 
   @override
@@ -193,7 +229,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
                   const SizedBox(height: 8),
 
                   Text(
-                    'Похоже, ты в $city?',
+                    'Похоже, ты в ${currentCity.name}?',
                     style: const TextStyle(
                       color: Color(0xFF00F0FF),
                       fontSize: 24,
@@ -207,7 +243,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
                   Column(
                     children: [
                       Text(
-                        district,
+                        currentCity.district,
                         style: const TextStyle(
                           color: Color(0xFFB0B0C0),
                           fontSize: 18,
@@ -215,7 +251,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        street,
+                        currentCity.street,
                         style: const TextStyle(
                           color: Color(0xFFB0B0C0),
                           fontSize: 16,
@@ -238,10 +274,44 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
                       ),
                       const SizedBox(height: 16),
                       NeoButton(
-                        variant: NeoButtonVariant.primary,
+                        onPressed: _toggleCitySelector,
+                        variant: NeoButtonVariant.outline,
                         size: NeoButtonSize.lg,
                         width: double.infinity,
-                        child: const Text('ВЫБРАТЬ ДРУГОЙ'),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Text('ВЫБРАТЬ ДРУГОЙ'),
+                            const SizedBox(width: 8),
+                            AnimatedBuilder(
+                              animation: _selectorAnimationController,
+                              builder: (context, child) {
+                                return Transform.rotate(
+                                  angle: _selectorAnimationController.value * 3.14,
+                                  child: const Icon(
+                                    Icons.keyboard_arrow_down,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // City Selector
+                      SizeTransition(
+                        sizeFactor: _selectorAnimationController,
+                        axis: Axis.vertical,
+                        child: Container(
+                          margin: const EdgeInsets.only(top: 16),
+                          child: Column(
+                            children: cities.map((city) {
+                              return _buildCitySelectorItem(city);
+                            }).toList(),
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -265,9 +335,67 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
       ),
     );
   }
+
+  Widget _buildCitySelectorItem(CityData city) {
+    final isSelected = selectedCity == city.name;
+
+    return GestureDetector(
+      onTap: () => _selectCity(city.name),
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: isSelected
+              ? LinearGradient(
+            colors: [
+              const Color(0xFF00F0FF).withOpacity(0.2),
+              const Color(0xFFAA00FF).withOpacity(0.2),
+            ],
+          )
+              : null,
+          border: Border.all(
+            color: isSelected
+                ? const Color(0xFF00F0FF)
+                : Colors.white.withOpacity(0.1),
+            width: isSelected ? 2 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              city.name,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              city.district,
+              style: const TextStyle(
+                color: Color(0xFF8A8A9E),
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-// Custom painter for grid background
+class CityData {
+  final String name;
+  final String district;
+  final String street;
+
+  CityData(this.name, this.district, this.street);
+}
+
+// Grid painter for background
 class GridPainter extends CustomPainter {
   final double opacity;
 

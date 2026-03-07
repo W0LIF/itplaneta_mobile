@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'router.dart';
 
+
 void main() {
   runApp(const MyApp());
 }
@@ -18,8 +19,9 @@ class MyApp extends StatelessWidget {
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFF0C0C1C),
       ),
-      initialRoute: AppRouter.onboarding,
+      initialRoute: AppRouter.login,
       onGenerateRoute: AppRouter.generateRoute,
+      navigatorKey: NavigationService.navigatorKey,
     );
   }
 }
