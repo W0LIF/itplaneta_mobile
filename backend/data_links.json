@@ -1,0 +1,13 @@
+{
+  "samara": [
+    {"url": "https://mfc-samara.ru/", "category": "mfc", "name": "МФЦ Самара"},
+    {"url": "https://samadm.ru/", "category": "government", "name": "Администрация"},
+    {"url": "https://samara.kassy.ru/", "category": "entertainment", "name": "Афиша"},
+    {"url": "https://www.tripadvisor.ru/Tourism-g298521-Samara_Samara_Oblast_Volga_District-Vacations.html", "category": "entertainment", "name": " Развлечение"},
+    {"url": "https://www.culture.ru/s/goroda/samara/", "category": "entertainment", "name": "Развлечения"},
+    {"url": "https://www.culture.ru/afisha/samarskaya-oblast-samara", "category": "entertainment", "name": "Развлечения"}
+  ],
+  "moscow": [
+    {"url": "https://www.mos.ru/mfc/", "category": "mfc", "name": "Мои документы"}
+  ]
+}
