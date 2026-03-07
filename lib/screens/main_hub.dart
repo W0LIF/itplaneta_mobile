@@ -104,8 +104,8 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
     Navigator.pushNamed(context, AppRouter.notifications);
   }
 
+  // 👇 МЕТОД ДЛЯ ОТКРЫТИЯ МЕНЮ
   void _openMenu() {
-    // Открываем боковое меню или показываем bottomsheet
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -113,6 +113,7 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
     );
   }
 
+  // 👇 СБОРКА МЕНЮ
   Widget _buildMenuSheet() {
     return Container(
       decoration: const BoxDecoration(
@@ -129,7 +130,7 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.2),
+                color: Colors.white.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -149,7 +150,7 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
 
             const Divider(color: Color(0xFF2A2A3C)),
 
-            // Пункты меню
+            // Пункт: Личный кабинет
             _buildMenuItem(
               icon: Icons.person_outline,
               title: 'Личный кабинет',
@@ -160,6 +161,7 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
               },
             ),
 
+            // Пункт: Уведомления
             _buildMenuItem(
               icon: Icons.notifications_none,
               title: 'Уведомления',
@@ -170,6 +172,7 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
               },
             ),
 
+            // Пункт: Настройки
             _buildMenuItem(
               icon: Icons.settings_outlined,
               title: 'Настройки',
@@ -180,27 +183,20 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
               },
             ),
 
+            // Пункт: Помощь
             _buildMenuItem(
               icon: Icons.help_outline,
               title: 'Помощь',
               subtitle: 'FAQ и поддержка',
               onTap: () {
                 Navigator.pop(context);
-                // TODO: Navigate to help screen
-              },
-            ),
-
-            const Divider(color: Color(0xFF2A2A3C)),
-
-            _buildMenuItem(
-              icon: Icons.logout,
-              title: 'Выйти',
-              subtitle: 'Выход из аккаунта',
-              iconColor: const Color(0xFFFF1A6B),
-              textColor: const Color(0xFFFF1A6B),
-              onTap: () {
-                Navigator.pop(context);
-                _showLogoutDialog();
+                // TODO: добавить экран помощи
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Раздел в разработке'),
+                    backgroundColor: Color(0xFFFF1A6B),
+                  ),
+                );
               },
             ),
 
@@ -211,6 +207,7 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
     );
   }
 
+  // 👇 ЭЛЕМЕНТ МЕНЮ
   Widget _buildMenuItem({
     required IconData icon,
     required String title,
@@ -224,7 +221,7 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: iconColor.withOpacity(0.1),
+          color: iconColor.withValues(alpha: 0.1),
           shape: BoxShape.circle,
         ),
         child: Icon(icon, color: iconColor, size: 20),
@@ -247,46 +244,6 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
       )
           : null,
       onTap: onTap,
-    );
-  }
-
-  void _showLogoutDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2E),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: Colors.white.withOpacity(0.1)),
-        ),
-        title: const Text(
-          'Выход из аккаунта',
-          style: TextStyle(color: Colors.white),
-        ),
-        content: const Text(
-          'Вы уверены, что хотите выйти?',
-          style: TextStyle(color: Color(0xFFB0B0C0)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text(
-              'Отмена',
-              style: TextStyle(color: Color(0xFF8A8A9E)),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context); // Закрыть диалог
-              Navigator.pushReplacementNamed(context, AppRouter.login);
-            },
-            child: const Text(
-              'Выйти',
-              style: TextStyle(color: Color(0xFFFF1A6B)),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -394,9 +351,9 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Menu button (три полоски) - 👈 ИСПРАВЛЕНО!
+        // Menu button (три полоски) - ТЕПЕРЬ РАБОТАЕТ!
         IconButton(
-          onPressed: _openMenu,  // 👈 Теперь открывает меню
+          onPressed: _openMenu,  // 👈 Открывает меню
           icon: const Icon(Icons.menu, color: AppColors.white),
         ),
 
@@ -511,10 +468,24 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
   }
 
   Widget _buildQuickActionItem(QuickAction action, int index) {
-    // Для веб-версии (MouseRegion)
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return GestureDetector(
+    return MouseRegion(
+      onEnter: (_) {
+        setState(() {
+          _isHovered[index] = true;
+        });
+      },
+      onExit: (_) {
+        setState(() {
+          _isHovered[index] = false;
+        });
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeInOut,
+        margin: const EdgeInsets.only(right: 16),
+        transform: Matrix4.identity()
+          ..scale(_isHovered[index] ? 1.1 : 1.0),
+        child: GestureDetector(
           onTap: () {
             switch (action.label) {
               case 'Парковка':
@@ -531,69 +502,80 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
                 break;
             }
           },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeInOut,
-            margin: const EdgeInsets.only(right: 16),
-            child: Column(
-              children: [
-                Stack(
-                  children: [
-                    Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [action.startColor, action.endColor],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: action.startColor.withOpacity(0.3),
-                            blurRadius: 12,
-                            spreadRadius: 0,
-                          ),
-                        ],
+          child: Column(
+            children: [
+              Stack(
+                children: [
+                  Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [action.startColor, action.endColor],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
                       ),
-                      child: Center(
-                        child: Icon(
-                          action.icon,
-                          color: AppColors.white,
-                          size: 36,
+                      shape: BoxShape.circle,
+                      boxShadow: _isHovered[index]
+                          ? [
+                        BoxShadow(
+                          color: action.startColor.withOpacity(0.5),
+                          blurRadius: 12,
+                          spreadRadius: 2,
+                        ),
+                      ]
+                          : [
+                        BoxShadow(
+                          color: action.startColor.withOpacity(0.3),
+                          blurRadius: 12,
+                          spreadRadius: 0,
+                        ),
+                      ],
+                    ),
+                    child: Center(
+                      child: Icon(
+                        action.icon,
+                        color: AppColors.white,
+                        size: _isHovered[index] ? 40 : 36,
+                      ),
+                    ),
+                  ),
+                  if (action.hasAlert)
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: _isHovered[index] ? 20 : 16,
+                        height: _isHovered[index] ? 20 : 16,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFFF1A6B),
+                          shape: BoxShape.circle,
+                          border: Border.fromBorderSide(
+                            BorderSide(color: Color(0xFF0C0C1C), width: 2),
+                          ),
                         ),
                       ),
                     ),
-                    if (action.hasAlert)
-                      const Positioned(
-                        top: 0,
-                        right: 0,
-                        child: CircleAvatar(
-                          radius: 8,
-                          backgroundColor: Color(0xFFFF1A6B),
-                          child: CircleAvatar(
-                            radius: 6,
-                            backgroundColor: Color(0xFF0C0C1C),
-                          ),
-                        ),
-                      ),
-                  ],
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                action.label,
+                style: TextStyle(
+                  color: _isHovered[index]
+                      ? action.startColor
+                      : AppColors.white,
+                  fontSize: _isHovered[index] ? 13 : 12,
+                  fontWeight: _isHovered[index]
+                      ? FontWeight.w600
+                      : FontWeight.w500,
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  action.label,
-                  style: const TextStyle(
-                    color: AppColors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
