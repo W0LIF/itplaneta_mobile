@@ -1,13 +1,50 @@
 {
   "samara": [
     {"url": "https://mfc-samara.ru/", "category": "mfc", "name": "МФЦ Самара"},
-    {"url": "https://samadm.ru/", "category": "government", "name": "Администрация"},
-    {"url": "https://samara.kassy.ru/", "category": "entertainment", "name": "Афиша"},
-    {"url": "https://www.tripadvisor.ru/Tourism-g298521-Samara_Samara_Oblast_Volga_District-Vacations.html", "category": "entertainment", "name": " Развлечение"},
-    {"url": "https://www.culture.ru/s/goroda/samara/", "category": "entertainment", "name": "Развлечения"},
-    {"url": "https://www.culture.ru/afisha/samarskaya-oblast-samara", "category": "entertainment", "name": "Развлечения"}
+    {"url": "https://samadm.ru/", "category": "government", "name": "Администрация Самары"},
+    {"url": "https://samara.kassy.ru/", "category": "entertainment", "name": "Афиша Самара"},
+    {"url": "https://www.tripadvisor.ru/Tourism-g298521-Samara_Samara_Oblast_Volga_District-Vacations.html", "category": "entertainment", "name": "Tripadvisor Самара"},
+    {"url": "https://www.culture.ru/s/goroda/samara/", "category": "entertainment", "name": "Культура.РФ - Самара"},
+    {"url": "https://www.culture.ru/afisha/samarskaya-oblast-samara", "category": "entertainment", "name": "Афиша Самары"}
   ],
   "moscow": [
-    {"url": "https://www.mos.ru/mfc/", "category": "mfc", "name": "Мои документы"}
+    {"url": "https://www.mos.ru/mfc/", "category": "mfc", "name": "Мои документы Москва"}
+  ],
+  "spb": [
+    {
+      "url": "https://gu.spb.ru/knowledge-base/", 
+      "category": "government", 
+      "name": "ГУ СПб - База знаний"
+    },
+    {
+      "url": "https://gu.spb.ru/mfc/life_situations/", 
+      "category": "mfc", 
+      "name": "МФЦ СПб - Жизненные ситуации"
+    },
+    {
+      "url": "https://gu.spb.ru/mfc/services/individual/", 
+      "category": "mfc", 
+      "name": "МФЦ СПб - Услуги для граждан"
+    },
+    {
+      "url": "https://www.gov.spb.ru/helper/", 
+      "category": "government", 
+      "name": "Помощник СПб"
+    },
+    {
+      "url": "https://www.gov.spb.ru/gov/otrasl/trud/socialnye-voprosy/", 
+      "category": "social", 
+      "name": "Социальные вопросы СПб"
+    },
+    {
+      "url": "https://www.gov.spb.ru/helper/culture/", 
+      "category": "culture", 
+      "name": "Культура СПб"
+    },
+    {
+      "url": "https://www.consultant.ru/", 
+      "category": "legal", 
+      "name": "КонсультантПлюс"
+    }
   ]
 }
