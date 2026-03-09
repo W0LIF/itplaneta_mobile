@@ -1,141 +1,116 @@
-import os
-import json
-import httpx
-import trafilatura
-import re
+import requests
 from bs4 import BeautifulSoup
+import json
+import time
+import os
 from urllib.parse import urljoin, urlparse
 
-class RecursiveCityParser:
-    def __init__(self, max_depth=1):
-        # ОПРЕДЕЛЯЕМ ПУТЬ: берем папку, где лежит этот файл (backend)
-        self.base_dir = os.path.dirname(os.path.abspath(__file__))
-        
-        # Настраиваем пути к существующим папкам (data/raw и data/processed как на скрине)
-        self.data_dir = os.path.join(self.base_dir, "data")
-        self.raw_dir = os.path.join(self.data_dir, "raw")
-        self.processed_dir = os.path.join(self.data_dir, "processed")
-        
-        # На всякий случай проверяем их наличие 
-        os.makedirs(self.raw_dir, exist_ok=True)
-        os.makedirs(self.processed_dir, exist_ok=True)
-        
-        self.max_depth = max_depth
+class UniversalParser:
+    def __init__(self):
+        self.headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+        }
         self.visited_urls = set()
-
-    def _get_safe_filename(self, url):
-        parsed = urlparse(url)
-        path = parsed.path.strip('/').replace('/', '_')
-        if not path: path = 'index'
-        return f"{parsed.netloc.replace('.', '_')}_{path}"
-
-    def _clean_html_garbage(self, html_content):
-        """Удаление Cookie-баннеров и навигации перед извлечением текста"""
-        soup = BeautifulSoup(html_content, "html.parser")
-        # Список классов и id, которые часто содержат мусор (Cookie, навигация)
-        garbage_selectors = [
-            'div[class*="cookie"]', 'div[id*="cookie"]', 
-            'div[class*="popup"]', 'header', 'footer', 'nav'
+        # Список слов в URL, которые мы игнорируем (анти-бред)
+        self.trash_url_parts = [
+            'about', 'antikorrupcionnaya', 'vakansii', 'news', 'novosti', 
+            'personal-data', 'feedback', 'remember', 'auth', 'search'
         ]
-        for selector in garbage_selectors:
-            for element in soup.select(selector):
-                element.decompose() # Полностью удаляем элемент из структуры
-        return str(soup)
 
-    # ЧИСТКА ОТ МУСОРА
+    def _make_request_with_retry(self, url, retries=3):
+        for i in range(retries):
+            try:
+                response = requests.get(url, headers=self.headers, timeout=15)
+                if response.status_code == 200:
+                    return response
+            except Exception as e:
+                print(f"Попытка {i+1} не удалась для {url}: {e}")
+                time.sleep(1)
+        return None
 
-    def _clean_content(self, text):
-        """Очистка текста от лишних переносов и артефактов пустых таблиц"""
-        if not text:
-            return ""
-        # 1. Убираем артефакты пустых строк таблиц 
-        text = re.sub(r'(\|[\s\|]+)+', '\n', text)
-        # 2. Заменяем 3 и более переноса строки на два
-        text = re.sub(r'\n{3,}', '\n\n', text)
-        # 3. Убираем пробелы в начале и конце строк
-        text = "\n".join([line.strip() for line in text.split('\n')])
-        return text.strip()
+    def _is_url_valid(self, url, base_domain):
+        parsed = urlparse(url)
+        url_lower = url.lower()
+        # Проверяем домен, исключаем картинки и "мусорные" разделы
+        if parsed.netloc != base_domain: return False
+        if any(part in url_lower for part in self.trash_url_parts): return False
+        if url_lower.endswith(('.png', '.jpg', '.pdf', '.zip')): return False
+        return True
 
-    def parse(self, url, city, category, depth=0):
-        # Лимит для безопасности и проверка глубины
-        if url in self.visited_urls or len(self.visited_urls) > 500 or depth > self.max_depth:
+    def parse_site_recursive(self, city, category, start_url, selectors=None, depth=0, max_depth=1):
+        if start_url in self.visited_urls or depth > max_depth:
             return
         
-        self.visited_urls.add(url)
-        base_domain = urlparse(url).netloc
-        print(f"[{depth}] Парсим: {url}")
+        base_domain = urlparse(start_url).netloc
+        self.visited_urls.add(start_url)
+        print(f"[{depth}] Обработка: {start_url}")
 
-        try:
-            # Эмулируем поведение браузера через заголовки
-            headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
-            response = httpx.get(url, headers=headers, follow_redirects=True, timeout=15.0)
-            if response.status_code != 200:
-                return
+        response = self._make_request_with_retry(start_url)
+        if not response: return
 
-            html_content = response.text
+        soup = BeautifulSoup(response.text, 'html.parser')
+        
+        # ЛОГИКА ИЗВЛЕЧЕНИЯ КОНТЕНТА (Твой старый метод + фильтр качества)
+        content_text = ""
+        if selectors:
+            # Ищем только в твоих проверенных селекторах
+            for sel in selectors:
+                element = soup.select_one(sel)
+                if element:
+                    # Удаляем мусор внутри блока
+                    for trash in element(['script', 'style', 'nav', 'header', 'footer']):
+                        trash.decompose()
+                    content_text = element.get_text(separator=' ', strip=True)
+                    break
+        
+        # ФИНАЛЬНЫЙ ФИЛЬТР: Сохраняем, только если текст длинный и полезный
+        if content_text and len(content_text) > 400: # Порог 400 символов отсечет короткий бред
+            data = {
+                "url": start_url,
+                "city": city,
+                "category": category,
+                "content": content_text,
+                "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")
+            }
             
-            # 1. Сохраняем в папку RAW оригинал
-            city_raw_path = os.path.join(self.raw_dir, city)
-            os.makedirs(city_raw_path, exist_ok=True)
-            with open(os.path.join(city_raw_path, f"{self._get_safe_filename(url)}.html"), "w", encoding="utf-8") as f:
-                f.write(html_content)
+            # Сохранение по твоей структуре
+            save_dir = f"data/processed/{city}"
+            os.makedirs(save_dir, exist_ok=True)
+            filename = f"{category}_{urlparse(start_url).path.strip('/').replace('/', '_') or 'index'}.json"
+            
+            with open(os.path.join(save_dir, filename), "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=4)
 
-            # ПРЕДВАРИТЕЛЬНАЯ ОЧИСТКА HTML
-            cleaned_html = self._clean_html_garbage(html_content)
+        # РЕКУРСИЯ
+        if depth < max_depth:
+            for a in soup.find_all('a', href=True):
+                full_url = urljoin(start_url, a['href']).split('#')[0].rstrip('/')
+                if self._is_url_valid(full_url, base_domain):
+                    time.sleep(0.5)
+                    self.parse_site_recursive(city, category, full_url, selectors, depth + 1, max_depth)
 
-            # 2. Сохраняем в папку PROCESSED
-            # ОБХОД COOKIE ФАЙЛОВ
-            # Настройка trafilatura для более глубокого поиска контента
-            clean_text = trafilatura.extract(
-                cleaned_html, 
-                output_format='markdown', 
-                include_tables=True,
-                include_comments=False,
-                no_fallback=False # Пробовать другие методы, если основной не сработал
+# Пример того, как теперь должен выглядеть твой запуск в main.py или parser.py
+def start_parsing():
+    parser = UniversalParser()
+    # Пример конфигурации
+    config = {
+        "samara": [
+            {
+                "name": "МФЦ Самара",
+                "url": "https://mfc-samara.ru/uslugi/",
+                "category": "mfc",
+                "content_selectors": [".uslugi-item__content", ".service-detail"] # Бьем только в услуги!
+            }
+        ]
+    }
+    
+    for city, sites in config.items():
+        for site in sites:
+            parser.parse_site_recursive(
+                city, site['category'], site['url'], 
+                selectors=site.get('content_selectors'),
+                max_depth=1
             )
-            
-            if clean_text:
-                final_content = self._clean_content(clean_text)
-                
-                # Если текст слишком короткий (вероятно, ошибка парсинга), пробуем взять всё тело
-                if len(final_content) < 150:
-                     clean_text_alt = trafilatura.extract(cleaned_html, output_format='markdown', favor_recall=True)
-                     final_content = self._clean_content(clean_text_alt) if clean_text_alt else final_content
-
-                city_proc_path = os.path.join(self.processed_dir, city)
-                os.makedirs(city_proc_path, exist_ok=True)
-                
-                result = {
-                    "url": url,
-                    "city": city,
-                    "category": category,
-                    "content": final_content
-                }
-                
-                with open(os.path.join(city_proc_path, f"{category}_{self._get_safe_filename(url)}.json"), "w", encoding="utf-8") as f:
-                    json.dump(result, f, ensure_ascii=False, indent=4)
-
-            # 3. Рекурсия (только по внутренним ссылкам)
-            if depth < self.max_depth:
-                soup = BeautifulSoup(html_content, "html.parser")
-                for a in soup.find_all("a", href=True):
-                    full_url = urljoin(url, a['href']).split('#')[0].rstrip('/')
-                    if urlparse(full_url).netloc == base_domain:
-                        self.parse(full_url, city, category, depth + 1)
-
-        except Exception as e:
-            print(f"Ошибка {url}: {e}")
-
-    def run(self, config_filename="data_links.json"):
-        config_path = os.path.join(self.base_dir, config_filename)
-        with open(config_path, 'r', encoding='utf-8') as f:
-            config = json.load(f)
-            
-        for city, sites in config.items():
-            for site in sites:
-                print(f"\n--- Город: {city}, Сайт: {site['name']} ---")
-                self.parse(site['url'], city, site['category'])
 
 if __name__ == "__main__":
-    parser = RecursiveCityParser(max_depth=1)
-    parser.run()
+    start_parsing()
