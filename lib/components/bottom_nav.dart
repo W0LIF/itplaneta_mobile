@@ -81,14 +81,7 @@ class BottomNav extends StatelessWidget {
                   isDark: isDark,
                   onTap: () => Navigator.pushReplacementNamed(context, '/map'),
                 ),
-                _NavItem(
-                  path: '/profile',
-                  icon: Icons.person_outline,
-                  label: 'Профиль',
-                  isActive: routeName == '/profile',
-                  isDark: isDark,
-                  onTap: () => Navigator.pushReplacementNamed(context, '/profile'),
-                ),
+
               ],
             ),
           ),

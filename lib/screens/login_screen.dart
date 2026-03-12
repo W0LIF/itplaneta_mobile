@@ -458,7 +458,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                           color: const Color(0xFF8A8A9E), size: 20),
                       onPressed: () => setState(() => _showPassword = !_showPassword),
                     ),
-                    hintText: '••••••••',
+                    hintText: '',
                     hintStyle: const TextStyle(color: Color(0xFF8A8A9E)),
                     border: InputBorder.none,
                     contentPadding: const EdgeInsets.symmetric(vertical: 16),

@@ -13,7 +13,8 @@ import 'screens/forgot_password_screen.dart';
 import 'screens/demo_screen.dart';
 import 'screens/entertainment_screen.dart';
 import 'screens/work_screen.dart';
-
+import 'screens/task_detail_screen.dart';
+import 'models/task.dart'; // ← ДОБАВЬТЕ ЭТОТ ИМПОРТ!
 
 class AppRouter {
   // Названия маршрутов
@@ -32,6 +33,7 @@ class AppRouter {
   static const String entertainment = '/entertainment';
   static const String work = '/work';
   static const String settings = '/settings';
+  static const String taskDetail = '/task-detail';
 
   // Метод для генерации маршрутов
   static Route<dynamic> generateRoute(RouteSettings settings) {
@@ -72,22 +74,19 @@ class AppRouter {
 
       case AppRouter.entertainment:
         return MaterialPageRoute(builder: (_) => const EntertainmentScreen());
+
       case AppRouter.settings:
         return MaterialPageRoute(builder: (_) => const SettingsScreen());
 
-
       case AppRouter.work:
-      // TODO: Create WorkScreen
         return MaterialPageRoute(
-          builder: (_) => Scaffold(
-            backgroundColor: const Color(0xFF0C0C1C),
-            body: Center(
-              child: Text(
-                'Work Screen - In Development',
-                style: const TextStyle(color: Colors.white),
-              ),
-            ),
-          ),
+          builder: (_) => const WorkScreen(),
+        );
+
+      case AppRouter.taskDetail:
+        final task = settings.arguments as Task; // ← ТЕПЕРЬ Task импортирован!
+        return MaterialPageRoute(
+          builder: (_) => TaskDetailScreen(task: task),
         );
 
       default:

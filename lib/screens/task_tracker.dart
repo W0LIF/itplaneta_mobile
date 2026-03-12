@@ -6,43 +6,7 @@ import '../components/neo_button.dart';
 import '../components/bottom_nav.dart';
 import '../router.dart';
 import '../theme/app_colors.dart';
-
-// Task model
-class Task {
-  final String id;
-  final String title;
-  final String? description;
-  final String? deadline;
-  bool completed;
-  final String createdAt;
-
-  Task({
-    required this.id,
-    required this.title,
-    this.description,
-    this.deadline,
-    required this.completed,
-    required this.createdAt,
-  });
-
-  Task copyWith({
-    String? id,
-    String? title,
-    String? description,
-    String? deadline,
-    bool? completed,
-    String? createdAt,
-  }) {
-    return Task(
-      id: id ?? this.id,
-      title: title ?? this.title,
-      description: description ?? this.description,
-      deadline: deadline ?? this.deadline,
-      completed: completed ?? this.completed,
-      createdAt: createdAt ?? this.createdAt,
-    );
-  }
-}
+import '../models/task.dart'; // Импортируем вашу модель Task
 
 class TaskTracker extends StatefulWidget {
   const TaskTracker({super.key});
@@ -59,10 +23,12 @@ class _TaskTrackerState extends State<TaskTracker> with TickerProviderStateMixin
 
   // New task form
   String _newTaskTitle = '';
-  String _newTaskDescription = '';
+  String _newTaskDetail = '';
   String _newTaskDeadline = '';
+  TaskCategory _selectedCategory = TaskCategory.documents;
 
-  TaskFilter _activeFilter = TaskFilter.all;
+  TaskStatus _activeStatusFilter = TaskStatus.active;
+  TaskCategory _activeCategoryFilter = TaskCategory.all;
 
   @override
   void initState() {
@@ -78,18 +44,24 @@ class _TaskTrackerState extends State<TaskTracker> with TickerProviderStateMixin
       Task(
         id: '1',
         title: 'Позвонить в МФЦ',
-        description: 'Узнать график работы и записаться на прием',
+        icon: Icons.description,
+        category: TaskCategory.documents,
+        status: TaskStatus.active,
         deadline: '15.03.2026',
-        completed: false,
-        createdAt: '10.03.2026',
+        detail: 'Узнать график работы и записаться на прием',
+        progress: 30,
+        currentStep: 'Запись',
       ),
       Task(
         id: '2',
         title: 'Купить билет в театр',
-        description: 'Драмтеатр «Гроза» на субботу',
+        icon: Icons.movie,
+        category: TaskCategory.transport,
+        status: TaskStatus.completed,
         deadline: '12.03.2026',
-        completed: true,
-        createdAt: '08.03.2026',
+        detail: 'Драмтеатр «Гроза» на субботу',
+        progress: 100,
+        currentStep: 'Готово',
       ),
     ];
   }
@@ -101,18 +73,23 @@ class _TaskTrackerState extends State<TaskTracker> with TickerProviderStateMixin
   }
 
   List<Task> get _filteredTasks {
-    switch (_activeFilter) {
-      case TaskFilter.active:
-        return _tasks.where((task) => !task.completed).toList();
-      case TaskFilter.completed:
-        return _tasks.where((task) => task.completed).toList();
-      default:
-        return _tasks;
-    }
+    return _tasks.where((task) {
+      // Фильтр по статусу
+      bool statusMatch = _activeStatusFilter == TaskStatus.active
+          ? task.status != TaskStatus.completed
+          : _activeStatusFilter == TaskStatus.completed
+          ? task.status == TaskStatus.completed
+          : true;
+
+      // Фильтр по категории
+      bool categoryMatch = task.matchesCategory(_activeCategoryFilter);
+
+      return statusMatch && categoryMatch;
+    }).toList();
   }
 
-  int get _activeTasksCount => _tasks.where((t) => !t.completed).length;
-  int get _completedTasksCount => _tasks.where((t) => t.completed).length;
+  int get _activeTasksCount => _tasks.where((t) => t.status != TaskStatus.completed).length;
+  int get _completedTasksCount => _tasks.where((t) => t.status == TaskStatus.completed).length;
 
   void _handleAddTask() {
     if (_newTaskTitle.trim().isEmpty) return;
@@ -120,27 +97,57 @@ class _TaskTrackerState extends State<TaskTracker> with TickerProviderStateMixin
     final newTask = Task(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       title: _newTaskTitle,
-      description: _newTaskDescription.isNotEmpty ? _newTaskDescription : null,
+      icon: _getIconForCategory(_selectedCategory),
+      category: _selectedCategory,
+      status: TaskStatus.active,
       deadline: _newTaskDeadline.isNotEmpty ? _newTaskDeadline : null,
-      completed: false,
-      createdAt: _formatDate(DateTime.now()),
+      detail: _newTaskDetail.isNotEmpty ? _newTaskDetail : null,
+      progress: 0,
+      currentStep: 'Новая',
     );
 
     setState(() {
       _tasks.insert(0, newTask);
       _newTaskTitle = '';
-      _newTaskDescription = '';
+      _newTaskDetail = '';
       _newTaskDeadline = '';
+      _selectedCategory = TaskCategory.documents;
       _showAddModal = false;
     });
+  }
+
+  IconData _getIconForCategory(TaskCategory category) {
+    switch (category) {
+      case TaskCategory.documents:
+        return Icons.description;
+      case TaskCategory.payments:
+        return Icons.payment;
+      case TaskCategory.utilities:
+        return Icons.home;
+      case TaskCategory.transport:
+        return Icons.directions_car;
+      default:
+        return Icons.task;
+    }
   }
 
   void _handleToggleTask(String id) {
     setState(() {
       final index = _tasks.indexWhere((t) => t.id == id);
       if (index != -1) {
-        _tasks[index] = _tasks[index].copyWith(
-          completed: !_tasks[index].completed,
+        final task = _tasks[index];
+        _tasks[index] = Task(
+          id: task.id,
+          title: task.title,
+          icon: task.icon,
+          category: task.category,
+          status: task.status == TaskStatus.completed
+              ? TaskStatus.active
+              : TaskStatus.completed,
+          deadline: task.deadline,
+          detail: task.detail,
+          progress: task.status == TaskStatus.completed ? 0 : 100,
+          currentStep: task.status == TaskStatus.completed ? 'Новая' : 'Готово',
         );
       }
     });
@@ -152,8 +159,33 @@ class _TaskTrackerState extends State<TaskTracker> with TickerProviderStateMixin
     });
   }
 
+  void _handleUpdateTask(Task updatedTask) {
+    setState(() {
+      final index = _tasks.indexWhere((t) => t.id == updatedTask.id);
+      if (index != -1) {
+        _tasks[index] = updatedTask;
+      }
+    });
+  }
+
   String _formatDate(DateTime date) {
     return '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
+  }
+
+  Future<void> _openTaskDetail(Task task) async {
+    final result = await Navigator.pushNamed(
+      context,
+      AppRouter.taskDetail,
+      arguments: task,
+    );
+
+    if (result != null) {
+      if (result is Map && result['delete'] == true) {
+        _handleDeleteTask(result['id']);
+      } else if (result is Task) {
+        _handleUpdateTask(result);
+      }
+    }
   }
 
   @override
@@ -350,62 +382,104 @@ class _TaskTrackerState extends State<TaskTracker> with TickerProviderStateMixin
   }
 
   Widget _buildFilterTabs(bool isDark) {
-    final filters = [
-      {'id': TaskFilter.all, 'label': 'Все'},
-      {'id': TaskFilter.active, 'label': 'Активные'},
-      {'id': TaskFilter.completed, 'label': 'Выполненные'},
-    ];
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: filters.map((filter) {
-          final isActive = _activeFilter == filter['id'];
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: GestureDetector(
-              onTap: () => setState(() => _activeFilter = filter['id'] as TaskFilter),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  gradient: isActive
-                      ? LinearGradient(
-                    colors: isDark
-                        ? [AppColors.electricCyan, AppColors.vibrantPurple]
-                        : [const Color(0xFF0088DD), const Color(0xFF8800DD)],
-                  )
-                      : null,
-                  color: isActive
-                      ? null
-                      : isDark
-                      ? const Color(0xFF2A2A3C)
-                      : Colors.white,
-                  borderRadius: BorderRadius.circular(100),
-                  border: isActive
-                      ? null
-                      : Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.1)
-                        : Colors.grey.shade200,
-                  ),
-                ),
-                child: Text(
-                  filter['label'] as String,
-                  style: TextStyle(
-                    color: isActive
-                        ? (isDark ? AppColors.cosmicBlack : Colors.white)
-                        : isDark
-                        ? const Color(0xFFB0B0C0)
-                        : const Color(0xFF5A5A6E),
-                    fontWeight: FontWeight.w500,
-                    fontSize: 14,
-                  ),
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Status filters
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _buildFilterChip(
+                label: 'Активные',
+                isSelected: _activeStatusFilter == TaskStatus.active,
+                isDark: isDark,
+                onTap: () => setState(() {
+                  _activeStatusFilter = TaskStatus.active;
+                }),
               ),
-            ),
-          );
-        }).toList(),
+              const SizedBox(width: 8),
+              _buildFilterChip(
+                label: 'Выполненные',
+                isSelected: _activeStatusFilter == TaskStatus.completed,
+                isDark: isDark,
+                onTap: () => setState(() {
+                  _activeStatusFilter = TaskStatus.completed;
+                }),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+
+        // Category filters
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: TaskCategory.values.map((category) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: _buildFilterChip(
+                  label: category.displayName,
+                  isSelected: _activeCategoryFilter == category,
+                  isDark: isDark,
+                  onTap: () => setState(() {
+                    _activeCategoryFilter = category;
+                  }),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFilterChip({
+    required String label,
+    required bool isSelected,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          gradient: isSelected
+              ? LinearGradient(
+            colors: isDark
+                ? [AppColors.electricCyan, AppColors.vibrantPurple]
+                : [const Color(0xFF0088DD), const Color(0xFF8800DD)],
+          )
+              : null,
+          color: isSelected
+              ? null
+              : isDark
+              ? const Color(0xFF2A2A3C)
+              : Colors.white,
+          borderRadius: BorderRadius.circular(100),
+          border: isSelected
+              ? null
+              : Border.all(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.1)
+                : Colors.grey.shade200,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected
+                ? (isDark ? AppColors.cosmicBlack : Colors.white)
+                : isDark
+                ? const Color(0xFFB0B0C0)
+                : const Color(0xFF5A5A6E),
+            fontWeight: FontWeight.w500,
+            fontSize: 14,
+          ),
+        ),
       ),
     );
   }
@@ -439,98 +513,121 @@ class _TaskTrackerState extends State<TaskTracker> with TickerProviderStateMixin
   }
 
   Widget _buildTaskCard(Task task, bool isDark) {
-    return GlassCard(
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Checkbox
-          GestureDetector(
-            onTap: () => _handleToggleTask(task.id),
-            child: Container(
-              width: 24,
-              height: 24,
-              margin: const EdgeInsets.only(top: 2),
-              child: task.completed
-                  ? Icon(
-                Icons.check_circle,
-                color: isDark ? AppColors.emerald : const Color(0xFF00AA55),
-                size: 24,
-              )
-                  : Icon(
-                Icons.circle_outlined,
-                color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
-                size: 24,
+    return GestureDetector(
+      onTap: () => _openTaskDetail(task),
+      child: GlassCard(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Status icon
+            GestureDetector(
+              onTap: () {
+                _handleToggleTask(task.id);
+              },
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [task.status.startColor, task.status.endColor],
+                  ),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  task.status.icon,
+                  color: Colors.white,
+                  size: 20,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 16),
+            const SizedBox(width: 16),
 
-          // Content
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  task.title,
-                  style: TextStyle(
-                    color: task.completed
-                        ? (isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E))
-                        : (isDark ? Colors.white : AppColors.cosmicBlack),
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                    decoration: task.completed ? TextDecoration.lineThrough : null,
-                  ),
-                ),
-                if (task.description != null) ...[
-                  const SizedBox(height: 4),
+            // Content
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    task.description!,
+                    task.title,
                     style: TextStyle(
-                      color: task.completed
-                          ? (isDark ? const Color(0xFF6A6A7E) : const Color(0xFF8A8A9E))
-                          : (isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E)),
-                      fontSize: 14,
+                      color: task.status == TaskStatus.completed
+                          ? (isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E))
+                          : (isDark ? Colors.white : AppColors.cosmicBlack),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                      decoration: task.status == TaskStatus.completed
+                          ? TextDecoration.lineThrough
+                          : null,
                     ),
                   ),
-                ],
-                if (task.deadline != null) ...[
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.access_time,
-                        size: 14,
-                        color: isDark ? AppColors.electricCyan : const Color(0xFF0088DD),
+                  if (task.detail != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      task.detail!,
+                      style: TextStyle(
+                        color: task.status == TaskStatus.completed
+                            ? (isDark ? const Color(0xFF6A6A7E) : const Color(0xFF8A8A9E))
+                            : (isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E)),
+                        fontSize: 14,
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'До ${task.deadline}',
-                        style: TextStyle(
-                          color: isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E),
-                          fontSize: 13,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                  if (task.deadline != null) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.access_time,
+                          size: 14,
+                          color: isDark ? AppColors.electricCyan : const Color(0xFF0088DD),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'До ${task.deadline}',
+                          style: TextStyle(
+                            color: isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E),
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (task.progress != null && task.status != TaskStatus.completed) ...[
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: task.progress! / 100,
+                        backgroundColor: isDark ? const Color(0xFF2A2A3C) : Colors.grey.shade200,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          task.status.startColor,
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ],
-              ],
-            ),
-          ),
-
-          // Delete button
-          GestureDetector(
-            onTap: () => _handleDeleteTask(task.id),
-            child: Container(
-              padding: const EdgeInsets.all(8),
-              child: Icon(
-                Icons.delete_outline,
-                color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
-                size: 20,
               ),
             ),
-          ),
-        ],
+
+            // Delete button
+            GestureDetector(
+              onTap: () {
+                _handleDeleteTask(task.id);
+              },
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                child: Icon(
+                  Icons.delete_outline,
+                  color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
+                  size: 20,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -592,24 +689,22 @@ class _TaskTrackerState extends State<TaskTracker> with TickerProviderStateMixin
   }
 
   String _getEmptyStateTitle() {
-    switch (_activeFilter) {
-      case TaskFilter.active:
-        return 'Нет активных задач';
-      case TaskFilter.completed:
-        return 'Нет выполненных задач';
-      default:
-        return 'Нет задач';
+    if (_activeStatusFilter == TaskStatus.completed) {
+      return 'Нет выполненных задач';
+    } else if (_activeCategoryFilter != TaskCategory.all) {
+      return 'Нет задач в категории ${_activeCategoryFilter.displayName}';
+    } else {
+      return 'Нет активных задач';
     }
   }
 
   String _getEmptyStateSubtitle() {
-    switch (_activeFilter) {
-      case TaskFilter.active:
-        return 'Добавьте новую задачу, нажав на кнопку +';
-      case TaskFilter.completed:
-        return 'Вы пока не выполнили ни одной задачи';
-      default:
-        return 'Добавьте свою первую задачу, нажав на кнопку +';
+    if (_activeStatusFilter == TaskStatus.completed) {
+      return 'Вы пока не выполнили ни одной задачи';
+    } else if (_activeCategoryFilter != TaskCategory.all) {
+      return 'Попробуйте выбрать другую категорию';
+    } else {
+      return 'Добавьте свою первую задачу, нажав на кнопку +';
     }
   }
 
@@ -672,6 +767,48 @@ class _TaskTrackerState extends State<TaskTracker> with TickerProviderStateMixin
                           ),
                           const SizedBox(height: 20),
 
+                          // Category selection
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Категория',
+                                style: TextStyle(
+                                  color: isDark ? Colors.white : AppColors.cosmicBlack,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: [
+                                    TaskCategory.documents,
+                                    TaskCategory.payments,
+                                    TaskCategory.utilities,
+                                    TaskCategory.transport,
+                                  ].map((category) {
+                                    return Padding(
+                                      padding: const EdgeInsets.only(right: 8),
+                                      child: _buildFilterChip(
+                                        label: category.displayName,
+                                        isSelected: _selectedCategory == category,
+                                        isDark: isDark,
+                                        onTap: () {
+                                          setState(() {
+                                            _selectedCategory = category;
+                                          });
+                                        },
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+
                           // Title input
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -715,7 +852,7 @@ class _TaskTrackerState extends State<TaskTracker> with TickerProviderStateMixin
                           ),
                           const SizedBox(height: 16),
 
-                          // Description input
+                          // Detail input
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -740,7 +877,7 @@ class _TaskTrackerState extends State<TaskTracker> with TickerProviderStateMixin
                                 ),
                                 child: TextField(
                                   maxLines: 3,
-                                  onChanged: (value) => _newTaskDescription = value,
+                                  onChanged: (value) => _newTaskDetail = value,
                                   style: TextStyle(
                                     color: isDark ? Colors.white : AppColors.cosmicBlack,
                                   ),
@@ -873,10 +1010,4 @@ class _TaskTrackerState extends State<TaskTracker> with TickerProviderStateMixin
       ],
     );
   }
-}
-
-enum TaskFilter {
-  all,
-  active,
-  completed,
 }
