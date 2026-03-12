@@ -84,7 +84,7 @@ class AppRouter {
         );
 
       case AppRouter.taskDetail:
-        final task = settings.arguments as Task; // ← ТЕПЕРЬ Task импортирован!
+        final task = settings.arguments as Task;
         return MaterialPageRoute(
           builder: (_) => TaskDetailScreen(task: task),
         );
