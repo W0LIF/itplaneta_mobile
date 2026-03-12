@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'router.dart';
 import 'providers/theme_provider.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => ThemeProvider(),
+      child: const MyApp(),
+    ),
+  );
 }
 
 class MyApp extends StatelessWidget {
@@ -11,6 +17,8 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeProvider = Provider.of<ThemeProvider>(context);
+
     return MaterialApp(
       title: 'City Assistant',
       debugShowCheckedModeBanner: false,
@@ -38,7 +46,7 @@ class MyApp extends StatelessWidget {
           background: const Color(0xFF0C0C1C),
         ),
       ),
-      themeMode: ThemeMode.system, // Следует за системной темой
+      themeMode: themeProvider.themeMode,
       initialRoute: AppRouter.login,
       onGenerateRoute: AppRouter.generateRoute,
       navigatorKey: NavigationService.navigatorKey,

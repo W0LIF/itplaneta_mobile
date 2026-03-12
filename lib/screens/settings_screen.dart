@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'dart:ui' show ImageFilter;
 import '../components/glass_card.dart';
 import '../components/bottom_nav.dart';
 import '../components/accordion.dart';
 import '../theme/app_colors.dart';
+import '../providers/theme_provider.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -14,7 +16,6 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStateMixin {
   bool notificationsEnabled = true;
-  bool darkMode = true;
   String language = 'ru';
   bool soundEnabled = true;
 
@@ -54,10 +55,8 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
     super.dispose();
   }
 
-  void _toggleTheme() {
-    setState(() {
-      darkMode = !darkMode;
-    });
+  void _toggleTheme(BuildContext context) {
+    Provider.of<ThemeProvider>(context, listen: false).toggleTheme();
   }
 
   void _toggleLanguage() {
@@ -72,6 +71,7 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
 
   @override
   Widget build(BuildContext context) {
+    final themeProvider = Provider.of<ThemeProvider>(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final screenWidth = MediaQuery.of(context).size.width;
     final isSmallScreen = screenWidth < 600;
@@ -130,9 +130,9 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                                   icon: Icons.dark_mode,
                                   iconColor: isDark ? AppColors.vibrantPurple : const Color(0xFF8800DD),
                                   title: 'Темная тема',
-                                  value: darkMode,
+                                  value: themeProvider.isDark,
                                   onChanged: (value) {
-                                    _toggleTheme();
+                                    _toggleTheme(context);
                                   },
                                   isDark: isDark,
                                 ),
