@@ -3,180 +3,181 @@ from bs4 import BeautifulSoup
 import json
 import time
 import os
-from urllib.parse import urljoin
+import re
+import hashlib
+from urllib.parse import urljoin, urlparse
 
 class UniversalParser:
     def __init__(self):
         self.headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
         }
+        self.visited_urls = set()
+        self.items_count = 0 
 
     def _make_request_with_retry(self, url, max_retries=3):
-        """Выполняет запрос с повторными попытками при таймауте"""
         for attempt in range(max_retries):
             try:
                 response = requests.get(url, headers=self.headers, timeout=30)
-                return response
-            except requests.exceptions.Timeout:
-                print(f"Таймаут запроса (попытка {attempt + 1}/{max_retries})")
-                if attempt < max_retries - 1:
-                    time.sleep(2)
-                else:
-                    raise
-            except requests.exceptions.RequestException as e:
-                print(f"Ошибка запроса: {e}")
-                if attempt < max_retries - 1:
-                    time.sleep(2)
-                else:
-                    raise
+                if response.status_code == 200:
+                    return response
+            except Exception as e:
+                print(f"  Ошибка запроса {url}: {e}")
+            time.sleep(1)
         return None
 
-    def _parse_list(self, url, selectors):
-        """Парсит список элементов с главной страницы"""
-        try:
-            print(f"Загружаем страницу: {url}")
-            response = self._make_request_with_retry(url)
-            if not response or response.status_code != 200:
-                print(f"Ошибка: статус код {getattr(response, 'status_code', 'неизвестен')} для {url}")
-                return []
-            
-            soup = BeautifulSoup(response.text, 'html.parser')
-            
-            for selector_config in selectors:
-                selector = selector_config['selector']
-                elements = soup.select(selector)
-                if elements:
-                    print(f"Найдено {len(elements)} элементов с селектором: {selector}")
-                    items = []
-                    for element in elements:
-                        item_data = {}
-                        
-                        for field, field_selector in selector_config['fields'].items():
-                            try:
-                                if isinstance(field_selector, str) and '@' in field_selector:
-                                    if field_selector.startswith('@'):
-                                        attr_name = field_selector[1:]
-                                        value = element.get(attr_name, '')
-                                        item_data[field] = value.strip() if value else ''
-                                    else:
-                                        sel, attr_name = field_selector.split('@', 1)
-                                        target_element = element.select_one(sel)
-                                        if target_element:
-                                            value = target_element.get(attr_name, '')
-                                            item_data[field] = value.strip() if value else ''
-                                        else:
-                                            item_data[field] = ''
-                                else:
-                                    if field_selector == '':
-                                        value = element.get_text(strip=True)
-                                        item_data[field] = value
-                                    else:
-                                        target_element = element.select_one(field_selector)
-                                        if target_element:
-                                            value = target_element.get_text(strip=True)
-                                            item_data[field] = value
-                                        else:
-                                            item_data[field] = ''
-                            except Exception as e:
-                                print(f"Ошибка при извлечении поля {field}: {e}")
-                                item_data[field] = ''
-                        
-                        if 'link' in item_data and item_data['link']:
-                            if not item_data['link'].startswith('http'):
-                                item_data['link'] = urljoin(url, item_data['link'])
-                        
-                        if item_data.get('title') and item_data.get('link'):
-                            items.append(item_data)
-                            print(f"  Добавлен элемент: {item_data['title'][:50]}...")
+    def _should_parse_url(self, url, config):
+        parsed = urlparse(url)
+        if 'allowed_domains' in config:
+            if not any(domain in parsed.netloc for domain in config['allowed_domains']):
+                return False
+        
+        path = parsed.path
+        if 'url_patterns' in config:
+            if not any(re.search(p, path) for p in config['url_patterns']):
+                return False
+        if 'ignore_patterns' in config:
+            if any(re.search(p, path) for p in config['ignore_patterns']):
+                return False
+        return True
+
+    def _extract_content(self, soup, config):
+        """Улучшенное извлечение контента с учетом структуры Tilda"""
+        content = {}
+        min_length = config.get('min_content_length', 100)
+        
+        # Специальная обработка для карточек Tilda (t336, t334)
+        cards = []
+        
+        # Собираем все карточки с описаниями
+        for card_selector in ['.t336__block', '.t334__col']:
+            for card in soup.select(card_selector):
+                title_elem = card.select_one('.t336__title, .t334__title')
+                text_elem = card.select_one('.t336__text, .t334__text')
+                link_elem = card.select_one('a')
+                
+                if title_elem or text_elem:
+                    card_text = ''
+                    if title_elem:
+                        card_text += title_elem.get_text(strip=True) + '\n'
+                    if text_elem:
+                        card_text += text_elem.get_text(strip=True)
                     
-                    if items:
-                        return items
-            
-            print("Не найдено элементов с указанными селекторами")
-            return []
-            
-        except Exception as e:
-            print(f"Ошибка при парсинге списка: {e}")
-            return []
-
-    def _parse_content(self, url, selectors):
-        """Парсит контент с внутренней страницы"""
-        try:
-            print(f"  Загружаем контент с: {url}")
-            response = self._make_request_with_retry(url)
-            if not response or response.status_code != 200:
-                return None
-            
-            soup = BeautifulSoup(response.text, 'html.parser')
-            
-            for selector in selectors:
+                    if len(card_text) > min_length:
+                        cards.append(card_text)
+        
+        if cards:
+            content['main_content'] = '\n\n---\n\n'.join(cards)[:100000]
+            content['cards_count'] = len(cards)
+            print(f"  [DEBUG] Найдено {len(cards)} карточек с описаниями")
+            return content
+        
+        # Если нет карточек, ищем обычный контент
+        for selector in config.get('content_selectors', []):
+            try:
                 elements = soup.select(selector)
                 if elements:
-                    content = ' '.join([elem.get_text(strip=True) for elem in elements])
-                    if len(content) > 50:
-                        return content[:20000]
-            
-            paragraphs = soup.find_all('p')
-            content = ' '.join([p.get_text(strip=True) for p in paragraphs])
-            return content[:20000] if content else None
-            
+                    all_text = []
+                    for element in elements:
+                        # Удаляем скрипты, стили, навигацию
+                        for tag in element.select('script, style, nav, header, footer, .t282, .t228, .t190, .t381'):
+                            tag.decompose()
+                        
+                        text = element.get_text(" ", strip=True)
+                        if len(text) > min_length:
+                            all_text.append(text)
+                    
+                    if all_text:
+                        content['main_content'] = '\n\n'.join(all_text)[:100000]
+                        print(f"  [DEBUG] Найден контент по селектору '{selector}': {sum(len(t) for t in all_text)} символов")
+                        return content
+            except Exception as e:
+                continue
+        
+        return content
+
+    def _save_item_to_file(self, item, config, city):
+        """Сохраняет каждый результат в ОТДЕЛЬНЫЙ JSON файл"""
+        base_dir = f"data/{city}"
+        os.makedirs(base_dir, exist_ok=True)
+        
+        # Создаем уникальное имя на основе URL (хэш) + кусочек заголовка
+        url_id = hashlib.md5(item['url'].encode()).hexdigest()[:8]
+        # Очищаем заголовок для имени файла
+        clean_title = re.sub(r'[^\w\s-]', '', item['title'])[:20].strip().replace(' ', '_')
+        
+        filename = os.path.join(base_dir, f"{config['output_prefix']}_{clean_title}_{url_id}.json")
+        
+        try:
+            with open(filename, 'w', encoding='utf-8') as f:
+                json.dump(item, f, ensure_ascii=False, indent=2)
+            self.items_count += 1
+            print(f"  [SAVE] ✓ Сохранено: {filename}")
         except Exception as e:
-            print(f"  Ошибка при загрузке контента: {str(e)}")
-            return None
+            print(f"  [ERROR] Не удалось сохранить файл: {e}")
 
-    def parse_site(self, config, city='piter'):
-        """Основной метод парсинга по конфигурации
-        Args:
-            config: словарь с конфигурацией сайта
-            city: название города для сохранения (по умолчанию 'piter')
-        """
-        url = config['url']
-        list_selectors = config['list_selectors']
-        content_selectors = config.get('content_selectors', [])
-        output_prefix = config['output_prefix']
-        
-        print(f"\n{'='*60}")
-        print(f"Парсинг: {output_prefix}")
-        print(f"URL: {url}")
-        print(f"Город: {city}")
-        print(f"{'='*60}")
-        
-        # Парсим список элементов
-        items = self._parse_list(url, list_selectors)
-        
-        # Если нужно парсить контент
-        if content_selectors and items:
-            detailed_items = []
-            for i, item in enumerate(items):
-                if 'link' in item and item['link']:
-                    print(f"  Парсим контент элемента {i+1}/{len(items)}...")
-                    content = self._parse_content(item['link'], content_selectors)
-                    if content:
-                        item['content'] = content
-                    time.sleep(1)
-                detailed_items.append(item)
-            items = detailed_items
-        
-        # Сохраняем результаты
-        if items:
-            self._save_results(items, output_prefix, city)
-        
-        return items
-
-    def _save_results(self, items, prefix, city='piter'):
-        """Сохраняет результаты в JSON в папку города"""
-        if not items:
-            print(f"Нет данных для сохранения")
+    def parse_site_recursive(self, url, config, city='piter', depth=0):
+        if depth > config.get('max_depth', 2) or url in self.visited_urls:
             return
         
-        # Путь: backend/data/piter/префикс.json
-        json_filename = f"backend/data/{city}/{prefix}.json"
+        self.visited_urls.add(url)
+        print(f"{'  ' * depth}[Глубина {depth}] Анализ: {url}")
         
-        # Создаем папку, если её нет
-        os.makedirs(os.path.dirname(json_filename), exist_ok=True)
+        response = self._make_request_with_retry(url)
+        if not response:
+            return
         
-        # Сохраняем в JSON
-        with open(json_filename, 'w', encoding='utf-8') as f:
-            json.dump(items, f, ensure_ascii=False, indent=2)
+        soup = BeautifulSoup(response.text, 'html.parser')
+        content = self._extract_content(soup, config)
         
-        print(f"\n✅ Сохранено {len(items)} элементов в {json_filename}")
+        if content:
+            title_elem = soup.select_one('h1') or soup.select_one('title')
+            title = title_elem.get_text(strip=True) if title_elem else url
+            
+            item = {
+                'url': url,
+                'title': title,
+                'city': city,
+                'site': config.get('output_prefix', 'unknown'),
+                'timestamp': time.strftime("%Y-%m-%d %H:%M:%S"),
+                'main_content': content.get('main_content', '')
+            }
+            
+            self._save_item_to_file(item, config, city)
+
+        if depth < config.get('max_depth', 2):
+            links = set()
+            for sel in config.get('list_selectors', []):
+                for element in soup.select(sel['selector']):
+                    href = element.get('href') if element.name == 'a' else (element.find('a').get('href') if element.find('a') else None)
+                    if href:
+                        full_url = urljoin(url, href)
+                        if self._should_parse_url(full_url, config):
+                            links.add(full_url)
+            
+            for link in links:
+                time.sleep(0.3)
+                self.parse_site_recursive(link, config, city, depth + 1)
+
+    def parse_site(self, config, city='piter'):
+        self.visited_urls.clear()
+        self.items_count = 0
+        
+        if config.get('recursive', False):
+            start_urls = config.get('start_urls', [config['url']])
+            for start_url in start_urls:
+                self.parse_site_recursive(start_url, config, city)
+            # Возвращаем список-пустышку длиной в количество найденных элементов для статистики
+            return [None] * self.items_count 
+        else:
+            response = self._make_request_with_retry(config['url'])
+            if response:
+                soup = BeautifulSoup(response.text, 'html.parser')
+                content = self._extract_content(soup, config)
+                if content:
+                    item = {'url': config['url'], 'title': config['output_prefix'], 'city': city, 
+                            'site': config['output_prefix'], 'timestamp': time.strftime("%Y-%m-%d %H:%M:%S"),
+                            'main_content': content.get('main_content', '')}
+                    self._save_item_to_file(item, config, city)
+                    return [item]
+            return []

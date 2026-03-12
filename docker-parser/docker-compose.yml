@@ -1,0 +1,10 @@
+version: '"3.8"' 
+services: 
+  parser: 
+    build: . 
+    container_name: mfc-parser 
+    volumes: 
+      - ./data:/app/data 
+    environment: 
+      - PARSER_CITY=piter 
+    restart: unless-stopped 
