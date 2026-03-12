@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'dart:ui' show ImageFilter;
 import '../components/glass_card.dart';
 import '../components/bottom_nav.dart';
 import '../components/accordion.dart';
+import '../theme/app_colors.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -13,11 +15,12 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStateMixin {
   bool notificationsEnabled = true;
   bool darkMode = true;
+  String language = 'ru';
   bool soundEnabled = true;
-  String selectedLanguage = 'Русский';
 
   late final AnimationController _bgAnimationController1;
   late final AnimationController _bgAnimationController2;
+  late final List<AnimationController> _hoverControllers;
 
   final List<String> languages = ['Русский', 'English', '中文', 'Español'];
 
@@ -28,33 +31,58 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
     _bgAnimationController1 = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 10),
-    )..repeat();
+    )..repeat(reverse: true);
 
     _bgAnimationController2 = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 10),
-    )..repeat();
+    )..repeat(reverse: true);
+
+    _hoverControllers = List.generate(20, (index) => AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+    ));
   }
 
   @override
   void dispose() {
     _bgAnimationController1.dispose();
     _bgAnimationController2.dispose();
+    for (var controller in _hoverControllers) {
+      controller.dispose();
+    }
     super.dispose();
+  }
+
+  void _toggleTheme() {
+    setState(() {
+      darkMode = !darkMode;
+    });
+  }
+
+  void _toggleLanguage() {
+    setState(() {
+      language = language == 'ru' ? 'en' : 'ru';
+    });
+  }
+
+  String _getLanguageDisplay() {
+    return language == 'ru' ? 'Русский' : 'English';
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final screenWidth = MediaQuery.of(context).size.width;
     final isSmallScreen = screenWidth < 600;
     final paddingMultiplier = isSmallScreen ? 1.0 : 1.5;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0C0C1C),
+      backgroundColor: isDark ? AppColors.cosmicBlack : const Color(0xFFF5F5F7),
       body: Stack(
         children: [
           // Animated background
-          _buildAnimatedBackground(),
+          _buildAnimatedBackground(isDark),
 
           // Main content
           SafeArea(
@@ -64,7 +92,7 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildHeader(paddingMultiplier),
+                    _buildHeader(paddingMultiplier, isDark),
                     const SizedBox(height: 24),
 
                     // Аккордеон с настройками
@@ -75,14 +103,19 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                           // Основные настройки
                           AccordionItem(
                             icon: Icons.settings,
-                            iconColor: const Color(0xFF00F0FF),
-                            title: const Text('Основные настройки'),
+                            iconColor: isDark ? AppColors.electricCyan : const Color(0xFF0088DD),
+                            title: Text(
+                              'Основные настройки',
+                              style: TextStyle(
+                                color: isDark ? Colors.white : AppColors.cosmicBlack,
+                              ),
+                            ),
                             content: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 _buildSwitchTile(
                                   icon: Icons.notifications,
-                                  iconColor: const Color(0xFF00F0FF),
+                                  iconColor: isDark ? AppColors.electricCyan : const Color(0xFF0088DD),
                                   title: 'Уведомления',
                                   value: notificationsEnabled,
                                   onChanged: (value) {
@@ -90,18 +123,18 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                                       notificationsEnabled = value;
                                     });
                                   },
+                                  isDark: isDark,
                                 ),
                                 const Divider(color: Color(0xFF2A2A3C)),
                                 _buildSwitchTile(
                                   icon: Icons.dark_mode,
-                                  iconColor: const Color(0xFFAA00FF),
+                                  iconColor: isDark ? AppColors.vibrantPurple : const Color(0xFF8800DD),
                                   title: 'Темная тема',
                                   value: darkMode,
                                   onChanged: (value) {
-                                    setState(() {
-                                      darkMode = value;
-                                    });
+                                    _toggleTheme();
                                   },
+                                  isDark: isDark,
                                 ),
                                 const Divider(color: Color(0xFF2A2A3C)),
                                 _buildSwitchTile(
@@ -114,6 +147,7 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                                       soundEnabled = value;
                                     });
                                   },
+                                  isDark: isDark,
                                 ),
                               ],
                             ),
@@ -123,19 +157,25 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                           AccordionItem(
                             icon: Icons.language,
                             iconColor: const Color(0xFF00E676),
-                            title: const Text('Язык'),
+                            title: Text(
+                              'Язык',
+                              style: TextStyle(
+                                color: isDark ? Colors.white : AppColors.cosmicBlack,
+                              ),
+                            ),
                             content: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
-                              children: languages.map((language) {
+                              children: languages.map((lang) {
                                 return _buildRadioTile(
-                                  title: language,
-                                  value: language,
-                                  groupValue: selectedLanguage,
+                                  title: lang,
+                                  value: lang,
+                                  groupValue: _getLanguageDisplay(),
                                   onChanged: (value) {
                                     setState(() {
-                                      selectedLanguage = value;
+                                      language = value == 'Русский' ? 'ru' : 'en';
                                     });
                                   },
+                                  isDark: isDark,
                                 );
                               }).toList(),
                             ),
@@ -145,14 +185,19 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                           AccordionItem(
                             icon: Icons.shield,
                             iconColor: const Color(0xFFFFA500),
-                            title: const Text('Конфиденциальность'),
+                            title: Text(
+                              'Конфиденциальность',
+                              style: TextStyle(
+                                color: isDark ? Colors.white : AppColors.cosmicBlack,
+                              ),
+                            ),
                             content: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'Управление данными и безопасность',
                                   style: TextStyle(
-                                    color: Color(0xFFB0B0C0),
+                                    color: isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E),
                                     fontSize: 14,
                                   ),
                                 ),
@@ -161,18 +206,21 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                                   icon: Icons.data_usage,
                                   title: 'Управление данными',
                                   onTap: () {},
+                                  isDark: isDark,
                                 ),
                                 const Divider(color: Color(0xFF2A2A3C)),
                                 _buildLinkTile(
                                   icon: Icons.security,
                                   title: 'Безопасность',
                                   onTap: () {},
+                                  isDark: isDark,
                                 ),
                                 const Divider(color: Color(0xFF2A2A3C)),
                                 _buildLinkTile(
                                   icon: Icons.privacy_tip,
                                   title: 'Политика конфиденциальности',
                                   onTap: () {},
+                                  isDark: isDark,
                                 ),
                               ],
                             ),
@@ -184,7 +232,12 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                             iconColor: const Color(0xFFFF6B6B),
                             title: Row(
                               children: [
-                                const Text('Подписка'),
+                                Text(
+                                  'Подписка',
+                                  style: TextStyle(
+                                    color: isDark ? Colors.white : AppColors.cosmicBlack,
+                                  ),
+                                ),
                                 const SizedBox(width: 8),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
@@ -192,13 +245,15 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                                     vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [Color(0xFF00F0FF), Color(0xFFAA00FF)],
+                                    gradient: LinearGradient(
+                                      colors: isDark
+                                          ? [AppColors.electricCyan, AppColors.vibrantPurple]
+                                          : [const Color(0xFF0088DD), const Color(0xFF8800DD)],
                                     ),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: const Text(
-                                    'PRO',
+                                    'СКОРО',
                                     style: TextStyle(
                                       color: Color(0xFF0C0C1C),
                                       fontSize: 10,
@@ -211,19 +266,19 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                             content: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'Бесплатная версия',
                                   style: TextStyle(
-                                    color: Colors.white,
+                                    color: isDark ? Colors.white : AppColors.cosmicBlack,
                                     fontSize: 16,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
                                 const SizedBox(height: 8),
-                                const Text(
+                                Text(
                                   'Доступно:',
                                   style: TextStyle(
-                                    color: Color(0xFFB0B0C0),
+                                    color: isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E),
                                     fontSize: 14,
                                   ),
                                 ),
@@ -231,34 +286,42 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                                 _buildFeatureTile(
                                   icon: Icons.check,
                                   title: 'Основные функции',
+                                  enabled: true,
+                                  isDark: isDark,
                                 ),
                                 _buildFeatureTile(
                                   icon: Icons.check,
                                   title: 'Уведомления',
+                                  enabled: true,
+                                  isDark: isDark,
                                 ),
                                 _buildFeatureTile(
                                   icon: Icons.close,
                                   title: 'Приоритетная поддержка',
                                   enabled: false,
+                                  isDark: isDark,
                                 ),
                                 _buildFeatureTile(
                                   icon: Icons.close,
                                   title: 'Расширенная аналитика',
                                   enabled: false,
+                                  isDark: isDark,
                                 ),
                                 const SizedBox(height: 12),
                                 Container(
                                   width: double.infinity,
                                   decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [Color(0xFF00F0FF), Color(0xFFAA00FF)],
+                                    gradient: LinearGradient(
+                                      colors: isDark
+                                          ? [AppColors.electricCyan, AppColors.vibrantPurple]
+                                          : [const Color(0xFF0088DD), const Color(0xFF8800DD)],
                                     ),
                                     borderRadius: BorderRadius.circular(24),
                                   ),
                                   child: TextButton(
                                     onPressed: () {},
                                     style: TextButton.styleFrom(
-                                      foregroundColor: const Color(0xFF0C0C1C),
+                                      foregroundColor: isDark ? AppColors.cosmicBlack : Colors.white,
                                       padding: const EdgeInsets.symmetric(vertical: 12),
                                     ),
                                     child: const Text('УЛУЧШИТЬ ДО PRO'),
@@ -271,26 +334,34 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                           // Помощь и поддержка
                           AccordionItem(
                             icon: Icons.help,
-                            iconColor: const Color(0xFF8A8A9E),
-                            title: const Text('Помощь и поддержка'),
+                            iconColor: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
+                            title: Text(
+                              'Помощь и поддержка',
+                              style: TextStyle(
+                                color: isDark ? Colors.white : AppColors.cosmicBlack,
+                              ),
+                            ),
                             content: Column(
                               children: [
                                 _buildLinkTile(
                                   icon: Icons.question_answer,
                                   title: 'FAQ',
                                   onTap: () {},
+                                  isDark: isDark,
                                 ),
                                 const Divider(color: Color(0xFF2A2A3C)),
                                 _buildLinkTile(
                                   icon: Icons.headset_mic,
                                   title: 'Связаться с поддержкой',
                                   onTap: () {},
+                                  isDark: isDark,
                                 ),
                                 const Divider(color: Color(0xFF2A2A3C)),
                                 _buildLinkTile(
                                   icon: Icons.book,
                                   title: 'Руководство пользователя',
                                   onTap: () {},
+                                  isDark: isDark,
                                 ),
                               ],
                             ),
@@ -300,7 +371,7 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                     ),
 
                     const SizedBox(height: 24),
-                    _buildFooter(),
+                    _buildFooter(isDark),
                     const SizedBox(height: 100),
                   ],
                 ),
@@ -320,7 +391,7 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
     );
   }
 
-  Widget _buildAnimatedBackground() {
+  Widget _buildAnimatedBackground(bool isDark) {
     return Stack(
       children: [
         AnimatedBuilder(
@@ -330,15 +401,16 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
               top: MediaQuery.of(context).size.height * 0.1,
               right: -50,
               child: Transform.scale(
-                scale: 1 + _bgAnimationController1.value * 0.3,
+                scale: 1 + _bgAnimationController1.value * 0.5,
                 child: Container(
-                  width: 300,
-                  height: 300,
+                  width: 400,
+                  height: 400,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        const Color(0xFF00F0FF).withOpacity(0.08),
+                        (isDark ? AppColors.electricCyan : const Color(0xFF0088DD))
+                            .withValues(alpha: 0.08),
                         Colors.transparent,
                       ],
                     ),
@@ -355,15 +427,16 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
               bottom: MediaQuery.of(context).size.height * 0.1,
               left: -50,
               child: Transform.scale(
-                scale: 1 + _bgAnimationController2.value * 0.3,
+                scale: 1 + _bgAnimationController2.value * 0.5,
                 child: Container(
-                  width: 300,
-                  height: 300,
+                  width: 400,
+                  height: 400,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        const Color(0xFFAA00FF).withOpacity(0.08),
+                        (isDark ? AppColors.vibrantPurple : const Color(0xFF8800DD))
+                            .withValues(alpha: 0.08),
                         Colors.transparent,
                       ],
                     ),
@@ -377,26 +450,30 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
     );
   }
 
-  Widget _buildHeader(double paddingMultiplier) {
+  Widget _buildHeader(double paddingMultiplier, bool isDark) {
     final iconSize = 20.0 * paddingMultiplier;
     final fontSize = 20.0 * paddingMultiplier.clamp(0.8, 1.2);
 
     return Row(
       children: [
-        GestureDetector(
-          onTap: () {
-            Navigator.pop(context);
-          },
-          child: Container(
-            padding: EdgeInsets.all(8 * paddingMultiplier),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.05),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.arrow_back,
-              color: Colors.white,
-              size: iconSize,
+        MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            onTap: () {
+              Navigator.pop(context);
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: EdgeInsets.all(8 * paddingMultiplier),
+              decoration: BoxDecoration(
+                color: (isDark ? Colors.white : AppColors.cosmicBlack).withValues(alpha: 0.05),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.arrow_back,
+                color: isDark ? Colors.white : AppColors.cosmicBlack,
+                size: iconSize,
+              ),
             ),
           ),
         ),
@@ -404,7 +481,7 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
         Text(
           'Настройки',
           style: TextStyle(
-            color: Colors.white,
+            color: isDark ? Colors.white : AppColors.cosmicBlack,
             fontSize: fontSize,
             fontWeight: FontWeight.w500,
           ),
@@ -419,6 +496,7 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
     required String title,
     required bool value,
     required ValueChanged<bool> onChanged,
+    required bool isDark,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -429,7 +507,7 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
             height: 36,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: iconColor.withOpacity(0.1),
+              color: iconColor.withValues(alpha: 0.1),
             ),
             child: Icon(icon, color: iconColor, size: 18),
           ),
@@ -437,8 +515,8 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: isDark ? Colors.white : AppColors.cosmicBlack,
                 fontSize: 14,
               ),
             ),
@@ -446,10 +524,10 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
           Switch(
             value: value,
             onChanged: onChanged,
-            activeColor: const Color(0xFF00F0FF),
-            activeTrackColor: const Color(0xFF00F0FF).withOpacity(0.3),
-            inactiveThumbColor: const Color(0xFF8A8A9E),
-            inactiveTrackColor: Colors.white.withOpacity(0.1),
+            activeColor: isDark ? AppColors.electricCyan : const Color(0xFF0088DD),
+            activeTrackColor: (isDark ? AppColors.electricCyan : const Color(0xFF0088DD)).withValues(alpha: 0.3),
+            inactiveThumbColor: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
+            inactiveTrackColor: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.1),
           ),
         ],
       ),
@@ -461,6 +539,7 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
     required String value,
     required String groupValue,
     required ValueChanged<String> onChanged,
+    required bool isDark,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -471,7 +550,9 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
             child: Text(
               title,
               style: TextStyle(
-                color: value == groupValue ? Colors.white : const Color(0xFFB0B0C0),
+                color: value == groupValue
+                    ? (isDark ? Colors.white : AppColors.cosmicBlack)
+                    : (isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E)),
                 fontSize: 14,
               ),
             ),
@@ -484,7 +565,7 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                 onChanged(newValue);
               }
             },
-            activeColor: const Color(0xFF00F0FF),
+            activeColor: isDark ? AppColors.electricCyan : const Color(0xFF0088DD),
           ),
         ],
       ),
@@ -495,6 +576,7 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
     required IconData icon,
     required String title,
     required VoidCallback onTap,
+    required bool isDark,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -504,20 +586,24 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
         child: Row(
           children: [
             const SizedBox(width: 48),
-            Icon(icon, color: const Color(0xFF8A8A9E), size: 18),
+            Icon(
+              icon,
+              color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
+              size: 18,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 title,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: isDark ? Colors.white : AppColors.cosmicBlack,
                   fontSize: 14,
                 ),
               ),
             ),
-            const Icon(
+            Icon(
               Icons.chevron_right,
-              color: Color(0xFF8A8A9E),
+              color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
               size: 20,
             ),
           ],
@@ -529,7 +615,8 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
   Widget _buildFeatureTile({
     required IconData icon,
     required String title,
-    bool enabled = true,
+    required bool enabled,
+    required bool isDark,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -538,14 +625,18 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
           const SizedBox(width: 48),
           Icon(
             icon,
-            color: enabled ? const Color(0xFF00E676) : const Color(0xFF8A8A9E),
+            color: enabled
+                ? const Color(0xFF00E676)
+                : (isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E)),
             size: 16,
           ),
           const SizedBox(width: 12),
           Text(
             title,
             style: TextStyle(
-              color: enabled ? Colors.white : const Color(0xFF8A8A9E),
+              color: enabled
+                  ? (isDark ? Colors.white : AppColors.cosmicBlack)
+                  : (isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E)),
               fontSize: 14,
             ),
           ),
@@ -554,21 +645,21 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
     );
   }
 
-  Widget _buildFooter() {
+  Widget _buildFooter(bool isDark) {
     return Column(
       children: [
-        const Text(
+        Text(
           'Версия приложения 2.4.1',
           style: TextStyle(
-            color: Color(0xFF8A8A9E),
+            color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
             fontSize: 12,
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           '© 2026 AI City Assistant. Все права защищены.',
           style: TextStyle(
-            color: Color(0xFF8A8A9E),
+            color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
             fontSize: 12,
           ),
         ),

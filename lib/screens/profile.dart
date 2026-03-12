@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'dart:math';
+import 'dart:ui' show ImageFilter;
 import '../components/glass_card.dart';
 import '../components/neo_button.dart';
 import '../components/bottom_nav.dart';
 import '../router.dart';
-import 'settings_screen.dart';
-import '../components/accordion.dart';
-import '../components/alert_dialog.dart';
+import '../theme/app_colors.dart';
 
 class Profile extends StatefulWidget {
   const Profile({super.key});
@@ -16,107 +16,198 @@ class Profile extends StatefulWidget {
 
 class _ProfileState extends State<Profile> with TickerProviderStateMixin {
   String selectedCity = 'Самара';
-  // 👈 Убираем _showLogoutDialog так как он больше не нужен
-
   final List<String> cities = ['Москва', 'Санкт-Петербург', 'Самара'];
 
-  late final List<StatItem> stats = [
-    StatItem(label: 'Запросов', value: 342, icon: Icons.calendar_today, color: const Color(0xFF00F0FF)),
-    StatItem(label: 'Сохранено', value: 15, icon: Icons.star, color: const Color(0xFFAA00FF)),
-    StatItem(label: 'Задач решено', value: 28, icon: Icons.check, color: const Color(0xFF00E676)),
-    StatItem(label: 'Дней подряд', value: 7, icon: Icons.emoji_events, color: const Color(0xFFFF1A6B)),
+  late final List<Map<String, dynamic>> stats = [
+    {
+      'label': 'Запросов',
+      'value': 342,
+      'icon': Icons.calendar_today,
+      'color': (bool isDark) => isDark ? const Color(0xFF00F0FF) : const Color(0xFF0088DD)
+    },
+    {
+      'label': 'Сохранено',
+      'value': 15,
+      'icon': Icons.star,
+      'color': (bool isDark) => isDark ? const Color(0xFFAA00FF) : const Color(0xFF8800DD)
+    },
+    {
+      'label': 'Задач решено',
+      'value': 28,
+      'icon': Icons.check,
+      'color': (bool isDark) => const Color(0xFF00E676)
+    },
+    {
+      'label': 'Дней подряд',
+      'value': 7,
+      'icon': Icons.emoji_events,
+      'color': (bool isDark) => isDark ? const Color(0xFFFF1A6B) : const Color(0xFFDD1155)
+    },
   ];
 
-  final List<Achievement> achievements = [
-    Achievement(title: 'Новичок', description: 'Первый запрос', unlocked: true),
-    Achievement(title: 'Горожанин', description: '100 запросов', unlocked: true),
-    Achievement(title: 'Эксперт', description: '500 запросов', unlocked: false),
-    Achievement(title: 'Помощник', description: 'Помог 10 друзьям', unlocked: true),
+  final List<Map<String, dynamic>> achievements = [
+    {'title': 'Новичок', 'description': 'Первый запрос', 'unlocked': true},
+    {'title': 'Горожанин', 'description': '100 запросов', 'unlocked': true},
+    {'title': 'Эксперт', 'description': '500 запросов', 'unlocked': false},
+    {'title': 'Помощник', 'description': 'Помог 10 друзьям', 'unlocked': true},
   ];
 
-  late final AnimationController _bgAnimationController1;
-  late final AnimationController _bgAnimationController2;
-  late final AnimationController _progressAnimationController;
+  late final AnimationController _bgAnimation1;
+  late final AnimationController _bgAnimation2;
+  late final AnimationController _progressAnimation;
+  late final List<AnimationController> _hoverControllers;
 
   @override
   void initState() {
     super.initState();
 
-    _bgAnimationController1 = AnimationController(
+    _bgAnimation1 = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 10),
-    )..repeat();
+    )..repeat(reverse: true);
 
-    _bgAnimationController2 = AnimationController(
+    _bgAnimation2 = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 10),
-    )..repeat();
+    )..repeat(reverse: true);
 
-    _progressAnimationController = AnimationController(
+    _progressAnimation = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1000),
     )..forward();
+
+    _hoverControllers = List.generate(20, (index) => AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+    ));
   }
 
   @override
   void dispose() {
-    _bgAnimationController1.dispose();
-    _bgAnimationController2.dispose();
-    _progressAnimationController.dispose();
+    _bgAnimation1.dispose();
+    _bgAnimation2.dispose();
+    _progressAnimation.dispose();
+    for (var controller in _hoverControllers) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
   void _navigateToSettings() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const SettingsScreen()),
-    );
+    Navigator.pushNamed(context, AppRouter.settings);
   }
 
   void _logout() {
     Navigator.pushReplacementNamed(context, AppRouter.login);
   }
 
+  void _showLogoutDialog() {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        return AlertDialog(
+          backgroundColor: isDark ? const Color(0xFF1A1A2E) : Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Text(
+            'Выход из аккаунта',
+            style: TextStyle(
+              color: isDark ? Colors.white : AppColors.cosmicBlack,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          content: Text(
+            'Вы уверены, что хотите выйти?',
+            style: TextStyle(
+              color: isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(
+                'Отмена',
+                style: TextStyle(
+                  color: isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E),
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                _logout();
+              },
+              child: const Text(
+                'Выйти',
+                style: TextStyle(
+                  color: Color(0xFFFF1A6B),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // Новая функция для аватара с фиксированными пропорциями
+  Widget _buildAvatar(bool isDark) {
+    return AspectRatio(
+      aspectRatio: 1 / 1, // Квадрат
+      child: Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            colors: isDark
+                ? [AppColors.electricCyan, AppColors.vibrantPurple]
+                : [const Color(0xFF0088DD), const Color(0xFF8800DD)],
+          ),
+        ),
+        child: const Center(
+          child: Icon(
+            Icons.person,
+            color: Colors.white,
+            size: 48,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isSmallScreen = screenWidth < 600;
-    final isMediumScreen = screenWidth >= 600 && screenWidth < 900;
-    final paddingMultiplier = isSmallScreen ? 1.0 : (isMediumScreen ? 1.5 : 2.0);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0C0C1C),
+      backgroundColor: isDark ? AppColors.cosmicBlack : const Color(0xFFF5F5F7),
       body: Stack(
         children: [
           // Animated background
-          _buildAnimatedBackground(),
+          _buildAnimatedBackground(isDark),
 
           // Main content
           SafeArea(
             child: SingleChildScrollView(
-              child: Padding(
-                padding: EdgeInsets.all(24.0 * paddingMultiplier),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildHeader(paddingMultiplier),
-                    const SizedBox(height: 24),
-                    _buildProfileCard(paddingMultiplier),
-                    const SizedBox(height: 24),
-                    _buildStatsGrid(paddingMultiplier),
-                    const SizedBox(height: 24),
-                    _buildActivityProgress(paddingMultiplier),
-                    const SizedBox(height: 24),
-                    _buildAchievements(paddingMultiplier),
-                    const SizedBox(height: 24),
-                    _buildQuickSettings(paddingMultiplier),
-                    const SizedBox(height: 24),
-                    _buildLogoutButton(paddingMultiplier),
-                    const SizedBox(height: 24),
-                    _buildFooter(), // 👈 Этот метод должен быть определен
-                    const SizedBox(height: 100),
-                  ],
-                ),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              child: Column(
+                children: [
+                  const SizedBox(height: 8),
+                  _buildHeader(isDark),
+                  const SizedBox(height: 24),
+                  _buildProfileCard(isDark),
+                  const SizedBox(height: 24),
+                  _buildStatsGrid(isDark),
+                  const SizedBox(height: 24),
+                  _buildActivityProgress(isDark),
+                  const SizedBox(height: 24),
+                  _buildAchievements(isDark),
+                  const SizedBox(height: 24),
+                  _buildLogoutButton(isDark),
+                  const SizedBox(height: 16),
+                  _buildFooter(isDark),
+                  const SizedBox(height: 100),
+                ],
               ),
             ),
           ),
@@ -133,25 +224,26 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildAnimatedBackground() {
+  Widget _buildAnimatedBackground(bool isDark) {
     return Stack(
       children: [
         AnimatedBuilder(
-          animation: _bgAnimationController1,
+          animation: _bgAnimation1,
           builder: (context, child) {
             return Positioned(
               top: MediaQuery.of(context).size.height * 0.1,
               right: -50,
               child: Transform.scale(
-                scale: 1 + _bgAnimationController1.value * 0.3,
+                scale: 1 + _bgAnimation1.value * 0.5,
                 child: Container(
-                  width: 300,
-                  height: 300,
+                  width: 400,
+                  height: 400,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        const Color(0xFF00F0FF).withValues(alpha: 0.08),
+                        (isDark ? AppColors.electricCyan : const Color(0xFF0088DD))
+                            .withValues(alpha: 0.08),
                         Colors.transparent,
                       ],
                     ),
@@ -162,21 +254,22 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
           },
         ),
         AnimatedBuilder(
-          animation: _bgAnimationController2,
+          animation: _bgAnimation2,
           builder: (context, child) {
             return Positioned(
               bottom: MediaQuery.of(context).size.height * 0.1,
               left: -50,
               child: Transform.scale(
-                scale: 1 + _bgAnimationController2.value * 0.3,
+                scale: 1 + _bgAnimation2.value * 0.5,
                 child: Container(
-                  width: 300,
-                  height: 300,
+                  width: 400,
+                  height: 400,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        const Color(0xFFAA00FF).withValues(alpha: 0.08),
+                        (isDark ? AppColors.vibrantPurple : const Color(0xFF8800DD))
+                            .withValues(alpha: 0.08),
                         Colors.transparent,
                       ],
                     ),
@@ -190,50 +283,53 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildHeader(double paddingMultiplier) {
-    final iconSize = 20.0 * paddingMultiplier;
-    final fontSize = 20.0 * paddingMultiplier.clamp(0.8, 1.2);
-
+  Widget _buildHeader(bool isDark) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        GestureDetector(
-          onTap: () {
-            Navigator.pushReplacementNamed(context, AppRouter.hub);
-          },
-          child: Container(
-            padding: EdgeInsets.all(8 * paddingMultiplier),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.05),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.arrow_back,
-              color: Colors.white,
-              size: iconSize,
+        MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            onTap: () => Navigator.pushReplacementNamed(context, AppRouter.hub),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: (isDark ? Colors.white : AppColors.cosmicBlack).withValues(alpha: 0.05),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.arrow_back,
+                color: isDark ? Colors.white : AppColors.cosmicBlack,
+                size: 24,
+              ),
             ),
           ),
         ),
         Text(
           'Личный кабинет',
           style: TextStyle(
-            color: Colors.white,
-            fontSize: fontSize,
+            color: isDark ? Colors.white : AppColors.cosmicBlack,
+            fontSize: 20,
             fontWeight: FontWeight.w500,
           ),
         ),
-        GestureDetector(
-          onTap: _navigateToSettings,
-          child: Container(
-            padding: EdgeInsets.all(8 * paddingMultiplier),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.05),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.settings,
-              color: Colors.white,
-              size: iconSize,
+        MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            onTap: _navigateToSettings,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: (isDark ? Colors.white : AppColors.cosmicBlack).withValues(alpha: 0.05),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.settings,
+                color: isDark ? Colors.white : AppColors.cosmicBlack,
+                size: 24,
+              ),
             ),
           ),
         ),
@@ -241,195 +337,167 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildProfileCard(double paddingMultiplier) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isSmallScreen = screenWidth < 600;
-
+  Widget _buildProfileCard(bool isDark) {
     return GlassCard(
-      padding: EdgeInsets.all(24 * paddingMultiplier),
-      child: isSmallScreen
-          ? Column(
-        children: [
-          _buildAvatar(),
-          const SizedBox(height: 20),
-          _buildUserInfo(),
-        ],
-      )
-          : Row(
+      padding: const EdgeInsets.all(24),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildAvatar(),
-          const SizedBox(width: 20),
-          Expanded(child: _buildUserInfo()),
+          // Avatar с фиксированными пропорциями
+          SizedBox(
+            width: 96,
+            height: 96,
+            child: Stack(
+              children: [
+                _buildAvatar(isDark),
+                Positioned(
+                  bottom: 0,
+                  right: 0,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      onTap: () {
+                        // Camera logic
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: isDark ? AppColors.vibrantPurple : const Color(0xFF8800DD),
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.3),
+                              blurRadius: 8,
+                              spreadRadius: 2,
+                            ),
+                          ],
+                        ),
+                        child: const Center(
+                          child: Icon(
+                            Icons.camera_alt,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 24),
+
+          // User info
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Александр Петров',
+                  style: TextStyle(
+                    color: isDark ? Colors.white : AppColors.cosmicBlack,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'alex.petrov@mail.ru',
+                  style: TextStyle(
+                    color: isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E),
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // City selector
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: (isDark ? Colors.white : AppColors.cosmicBlack).withValues(alpha: 0.1),
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.location_on,
+                        color: isDark ? AppColors.electricCyan : const Color(0xFF0088DD),
+                        size: 16,
+                      ),
+                      const SizedBox(width: 4),
+                      DropdownButton<String>(
+                        value: selectedCity,
+                        dropdownColor: isDark ? const Color(0xFF1A1A2E) : Colors.white,
+                        underline: const SizedBox(),
+                        icon: Icon(
+                          Icons.keyboard_arrow_down,
+                          color: isDark ? Colors.white : AppColors.cosmicBlack,
+                          size: 18,
+                        ),
+                        style: TextStyle(
+                          color: isDark ? Colors.white : AppColors.cosmicBlack,
+                          fontSize: 14,
+                        ),
+                        items: cities.map((String city) {
+                          return DropdownMenuItem<String>(
+                            value: city,
+                            child: Text(city),
+                          );
+                        }).toList(),
+                        onChanged: (String? newValue) {
+                          if (newValue != null) {
+                            setState(() {
+                              selectedCity = newValue;
+                            });
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Last activity
+                Row(
+                  children: [
+                    Icon(
+                      Icons.access_time,
+                      color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
+                      size: 14,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Активность: Сегодня в 14:32',
+                      style: TextStyle(
+                        color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildAvatar() {
-    return Stack(
-      children: [
-        Container(
-          width: 80,
-          height: 80,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              colors: [Color(0xFF00F0FF), Color(0xFFAA00FF)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-          child: const Center(
-            child: Icon(
-              Icons.person,
-              color: Colors.white,
-              size: 40,
-            ),
-          ),
-        ),
-        Positioned(
-          bottom: 0,
-          right: 0,
-          child: GestureDetector(
-            onTap: () {
-              // Camera logic
-            },
-            child: Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: const Color(0xFFAA00FF),
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.3),
-                    blurRadius: 8,
-                    spreadRadius: 2,
-                  ),
-                ],
-              ),
-              child: const Center(
-                child: Icon(
-                  Icons.camera_alt,
-                  color: Colors.white,
-                  size: 14,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildUserInfo() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Александр Петров',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'alex.petrov@mail.ru',
-          style: TextStyle(
-            color: Color(0xFFB0B0C0),
-            fontSize: 14,
-          ),
-        ),
-        const SizedBox(height: 8),
-
-        // City selector
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.1),
-            ),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.location_on,
-                color: Color(0xFF00F0FF),
-                size: 14,
-              ),
-              const SizedBox(width: 4),
-              DropdownButton<String>(
-                value: selectedCity,
-                dropdownColor: const Color(0xFF1A1A2E),
-                underline: const SizedBox(),
-                icon: const Icon(
-                  Icons.keyboard_arrow_down,
-                  color: Colors.white,
-                  size: 16,
-                ),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                ),
-                items: cities.map((String city) {
-                  return DropdownMenuItem<String>(
-                    value: city,
-                    child: Text(city),
-                  );
-                }).toList(),
-                onChanged: (String? newValue) {
-                  if (newValue != null) {
-                    setState(() {
-                      selectedCity = newValue;
-                    });
-                  }
-                },
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-
-        // Last activity
-        Row(
-          children: [
-            const Icon(
-              Icons.access_time,
-              color: Color(0xFF8A8A9E),
-              size: 12,
-            ),
-            const SizedBox(width: 4),
-            const Text(
-              'Активность: Сегодня в 14:32',
-              style: TextStyle(
-                color: Color(0xFF8A8A9E),
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStatsGrid(double paddingMultiplier) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final crossAxisCount = screenWidth < 400 ? 2 : (screenWidth < 600 ? 2 : 4);
-    final aspectRatio = screenWidth < 400 ? 1.2 : 0.9;
-
+  Widget _buildStatsGrid(bool isDark) {
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: crossAxisCount,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 4,
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
-        childAspectRatio: aspectRatio,
+        childAspectRatio: 0.9,
       ),
       itemCount: stats.length,
       itemBuilder: (context, index) {
@@ -447,35 +515,47 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
               ),
             );
           },
-          child: GlassCard(
-            padding: EdgeInsets.all(12 * paddingMultiplier),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  stat.icon,
-                  color: stat.color,
-                  size: 20 * paddingMultiplier,
-                ),
-                SizedBox(height: 8 * paddingMultiplier),
-                Text(
-                  '${stat.value}',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18 * paddingMultiplier,
-                    fontWeight: FontWeight.bold,
+          child: MouseRegion(
+            onEnter: (_) => _hoverControllers[index].forward(),
+            onExit: (_) => _hoverControllers[index].reverse(),
+            child: AnimatedBuilder(
+              animation: _hoverControllers[index],
+              builder: (context, child) {
+                return Transform.scale(
+                  scale: 1 + _hoverControllers[index].value * 0.05,
+                  child: GlassCard(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          stat['icon'],
+                          color: stat['color'](isDark),
+                          size: 24,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '${stat['value']}',
+                          style: TextStyle(
+                            color: isDark ? Colors.white : AppColors.cosmicBlack,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          stat['label'],
+                          style: TextStyle(
+                            color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
+                            fontSize: 11,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                SizedBox(height: 4 * paddingMultiplier),
-                Text(
-                  stat.label,
-                  style: TextStyle(
-                    color: const Color(0xFF8A8A9E),
-                    fontSize: 10 * paddingMultiplier,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ],
+                );
+              },
             ),
           ),
         );
@@ -483,9 +563,9 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildActivityProgress(double paddingMultiplier) {
+  Widget _buildActivityProgress(bool isDark) {
     return GlassCard(
-      padding: EdgeInsets.all(24 * paddingMultiplier),
+      padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -493,15 +573,15 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
             children: [
               Icon(
                 Icons.trending_up,
-                color: const Color(0xFF00F0FF),
-                size: 20 * paddingMultiplier,
+                color: isDark ? AppColors.electricCyan : const Color(0xFF0088DD),
+                size: 20,
               ),
               const SizedBox(width: 8),
               Text(
                 'Ваш прогресс',
                 style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 16 * paddingMultiplier,
+                  color: isDark ? Colors.white : AppColors.cosmicBlack,
+                  fontSize: 16,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -509,32 +589,34 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
               Text(
                 '342 / 500',
                 style: TextStyle(
-                  color: const Color(0xFF00F0FF),
-                  fontSize: 14 * paddingMultiplier,
+                  color: isDark ? AppColors.electricCyan : const Color(0xFF0088DD),
+                  fontSize: 14,
                 ),
               ),
             ],
           ),
-          SizedBox(height: 16 * paddingMultiplier),
+          const SizedBox(height: 16),
           Stack(
             children: [
               Container(
                 height: 8,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1A1A2E),
+                  color: isDark ? const Color(0xFF1A1A2E) : const Color(0xFFE0E0E0),
                   borderRadius: BorderRadius.circular(20),
                 ),
               ),
               AnimatedBuilder(
-                animation: _progressAnimationController,
+                animation: _progressAnimation,
                 builder: (context, child) {
                   return FractionallySizedBox(
-                    widthFactor: 0.68 * _progressAnimationController.value,
+                    widthFactor: 0.68 * _progressAnimation.value,
                     child: Container(
                       height: 8,
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF00F0FF), Color(0xFFAA00FF)],
+                        gradient: LinearGradient(
+                          colors: isDark
+                              ? [AppColors.electricCyan, AppColors.vibrantPurple]
+                              : [const Color(0xFF0088DD), const Color(0xFF8800DD)],
                         ),
                         borderRadius: BorderRadius.circular(20),
                       ),
@@ -544,12 +626,12 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
               ),
             ],
           ),
-          SizedBox(height: 12 * paddingMultiplier),
+          const SizedBox(height: 12),
           Text(
             'Еще 158 запросов до уровня «Эксперт» 🎯',
             style: TextStyle(
-              color: const Color(0xFFB0B0C0),
-              fontSize: 14 * paddingMultiplier,
+              color: isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E),
+              fontSize: 14,
             ),
           ),
         ],
@@ -557,27 +639,24 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildAchievements(double paddingMultiplier) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final crossAxisCount = screenWidth < 600 ? 2 : 4;
-
+  Widget _buildAchievements(bool isDark) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Достижения',
           style: TextStyle(
-            color: Colors.white,
-            fontSize: 18 * paddingMultiplier,
+            color: isDark ? Colors.white : AppColors.cosmicBlack,
+            fontSize: 18,
             fontWeight: FontWeight.w500,
           ),
         ),
-        SizedBox(height: 16 * paddingMultiplier),
+        const SizedBox(height: 16),
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
             childAspectRatio: 1.2,
@@ -585,6 +664,9 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
           itemCount: achievements.length,
           itemBuilder: (context, index) {
             final achievement = achievements[index];
+            final isUnlocked = achievement['unlocked'] as bool;
+            final controllerIndex = stats.length + index;
+
             return TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: 1),
               duration: Duration(milliseconds: 500 + (index * 100)),
@@ -598,54 +680,74 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
                   ),
                 );
               },
-              child: GlassCard(
-                padding: EdgeInsets.all(16 * paddingMultiplier),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 40 * paddingMultiplier,
-                      height: 40 * paddingMultiplier,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: achievement.unlocked
-                            ? const LinearGradient(
-                          colors: [Color(0xFF00F0FF), Color(0xFFAA00FF)],
-                        )
-                            : null,
-                        color: achievement.unlocked ? null : const Color(0xFF1A1A2E),
-                        border: achievement.unlocked
-                            ? null
-                            : Border.all(
-                          color: Colors.white.withValues(alpha: 0.1),
+              child: MouseRegion(
+                onEnter: (_) => _hoverControllers[controllerIndex].forward(),
+                onExit: (_) => _hoverControllers[controllerIndex].reverse(),
+                child: AnimatedBuilder(
+                  animation: _hoverControllers[controllerIndex],
+                  builder: (context, child) {
+                    return Transform.scale(
+                      scale: 1 + _hoverControllers[controllerIndex].value * 0.05,
+                      child: GlassCard(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: isUnlocked
+                                    ? LinearGradient(
+                                  colors: isDark
+                                      ? [AppColors.electricCyan, AppColors.vibrantPurple]
+                                      : [const Color(0xFF0088DD), const Color(0xFF8800DD)],
+                                )
+                                    : null,
+                                color: isUnlocked
+                                    ? null
+                                    : (isDark ? const Color(0xFF1A1A2E) : Colors.grey.shade100),
+                                border: isUnlocked
+                                    ? null
+                                    : Border.all(
+                                  color: (isDark ? Colors.white : AppColors.cosmicBlack).withValues(alpha: 0.1),
+                                ),
+                              ),
+                              child: Center(
+                                child: Icon(
+                                  Icons.emoji_events,
+                                  color: isUnlocked
+                                      ? Colors.white
+                                      : (isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E)),
+                                  size: 24,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              achievement['title'] as String,
+                              style: TextStyle(
+                                color: isUnlocked
+                                    ? (isDark ? Colors.white : AppColors.cosmicBlack)
+                                    : (isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E)),
+                                fontSize: 15,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              achievement['description'] as String,
+                              style: TextStyle(
+                                color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      child: Center(
-                        child: Icon(
-                          Icons.emoji_events,
-                          color: achievement.unlocked ? Colors.white : const Color(0xFF8A8A9E),
-                          size: 20 * paddingMultiplier,
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: 8 * paddingMultiplier),
-                    Text(
-                      achievement.title,
-                      style: TextStyle(
-                        color: achievement.unlocked ? Colors.white : const Color(0xFF8A8A9E),
-                        fontSize: 14 * paddingMultiplier,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    SizedBox(height: 4 * paddingMultiplier),
-                    Text(
-                      achievement.description,
-                      style: TextStyle(
-                        color: const Color(0xFF8A8A9E),
-                        fontSize: 10 * paddingMultiplier,
-                      ),
-                    ),
-                  ],
+                    );
+                  },
                 ),
               ),
             );
@@ -655,134 +757,44 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildQuickSettings(double paddingMultiplier) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget _buildLogoutButton(bool isDark) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: NeoButton(
+        onPressed: _showLogoutDialog,
+        variant: NeoButtonVariant.outline,
+        width: double.infinity,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              'Быстрые настройки',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18 * paddingMultiplier,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            TextButton(
-              onPressed: _navigateToSettings,
-              child: Text(
-                'Все настройки',
-                style: TextStyle(
-                  color: const Color(0xFF00F0FF),
-                  fontSize: 14 * paddingMultiplier,
-                ),
-              ),
-            ),
+            const Icon(Icons.logout, size: 18),
+            const SizedBox(width: 8),
+            const Text('Выйти из аккаунта'),
           ],
         ),
-        SizedBox(height: 8 * paddingMultiplier),
-
-        GlassCard(
-          padding: EdgeInsets.all(8 * paddingMultiplier),
-          child: Accordion(
-            items: [
-              AccordionItem(
-                icon: Icons.notifications,
-                iconColor: const Color(0xFF00F0FF),
-                title: const Text('Уведомления'),
-                content: const Text('Включены • Получать все уведомления'),
-              ),
-              AccordionItem(
-                icon: Icons.dark_mode,
-                iconColor: const Color(0xFFAA00FF),
-                title: const Text('Темная тема'),
-                content: const Text('Включена • Автоматически'),
-              ),
-              AccordionItem(
-                icon: Icons.volume_up,
-                iconColor: const Color(0xFFFF1A6B),
-                title: const Text('Звук'),
-                content: const Text('Включен • Уровень 70%'),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildLogoutButton(double paddingMultiplier) {
-    return NeoButton(
-      onPressed: () {
-        AlertDialogUtils.showConfirm(
-          context: context,
-          title: 'Выход из аккаунта',
-          description: 'Вы уверены, что хотите выйти?',
-          confirmText: 'Выйти',
-          onConfirm: _logout,
-        );
-      },
-      variant: NeoButtonVariant.outline,
-      width: double.infinity,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.logout, size: 18 * paddingMultiplier),
-          SizedBox(width: 8 * paddingMultiplier),
-          const Text('Выйти из аккаунта'),
-        ],
       ),
     );
   }
 
-  // 👇 ДОБАВЛЯЕМ НЕДОСТАЮЩИЙ МЕТОД _buildFooter
-  Widget _buildFooter() {
+  Widget _buildFooter(bool isDark) {
     return Column(
       children: [
-        const Text(
+        Text(
           'Версия приложения 2.4.1',
           style: TextStyle(
-            color: Color(0xFF8A8A9E),
+            color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
             fontSize: 12,
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           '© 2026 AI City Assistant. Все права защищены.',
           style: TextStyle(
-            color: Color(0xFF8A8A9E),
+            color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
             fontSize: 12,
           ),
         ),
       ],
     );
   }
-}
-
-class StatItem {
-  final String label;
-  final int value;
-  final IconData icon;
-  final Color color;
-
-  StatItem({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
-}
-
-class Achievement {
-  final String title;
-  final String description;
-  final bool unlocked;
-
-  Achievement({
-    required this.title,
-    required this.description,
-    required this.unlocked,
-  });
 }

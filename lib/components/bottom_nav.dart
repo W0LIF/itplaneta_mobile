@@ -6,11 +6,10 @@ class BottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Get current route
     final ModalRoute? currentRoute = ModalRoute.of(context);
     final String routeName = currentRoute?.settings.name ?? '';
+    final isDark = true; // TODO: заменить на ThemeProvider
 
-    // Don't show on onboarding (root path)
     if (routeName == '/' || routeName == 'onboarding') {
       return const SizedBox.shrink();
     }
@@ -20,16 +19,23 @@ class BottomNav extends StatelessWidget {
       decoration: BoxDecoration(
         border: Border(
           top: BorderSide(
-            color: Colors.white.withOpacity(0.1),
+            color: isDark
+                ? Colors.white.withOpacity(0.1)
+                : Colors.black.withOpacity(0.1),
             width: 0.5,
           ),
         ),
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [
+          colors: isDark
+              ? [
             const Color(0xFF1A1A2E).withOpacity(0.9),
             const Color(0xFF1A1A2E).withOpacity(0.95),
+          ]
+              : [
+            Colors.white.withOpacity(0.9),
+            Colors.white.withOpacity(0.95),
           ],
         ),
       ),
@@ -45,53 +51,43 @@ class BottomNav extends StatelessWidget {
               children: [
                 _NavItem(
                   path: '/hub',
-                  routeName: 'hub',
                   icon: Icons.home,
                   label: 'Главная',
-                  isActive: routeName == 'hub',
-                  onTap: () {
-                    Navigator.pushReplacementNamed(context, '/hub');
-                  },
+                  isActive: routeName == '/hub',
+                  isDark: isDark,
+                  onTap: () => Navigator.pushReplacementNamed(context, '/hub'),
                 ),
                 _NavItem(
                   path: '/chat',
-                  routeName: 'chat',
                   icon: Icons.chat_bubble_outline,
                   label: 'Чат',
-                  isActive: routeName == 'chat',
-                  onTap: () {
-                    Navigator.pushReplacementNamed(context, '/chat');
-                  },
+                  isActive: routeName == '/chat',
+                  isDark: isDark,
+                  onTap: () => Navigator.pushReplacementNamed(context, '/chat'),
                 ),
                 _NavItem(
                   path: '/tasks',
-                  routeName: 'tasks',
                   icon: Icons.check_box_outlined,
                   label: 'Задачи',
-                  isActive: routeName == 'tasks',
-                  onTap: () {
-                    Navigator.pushReplacementNamed(context, '/tasks');
-                  },
+                  isActive: routeName == '/tasks',
+                  isDark: isDark,
+                  onTap: () => Navigator.pushReplacementNamed(context, '/tasks'),
                 ),
                 _NavItem(
                   path: '/map',
-                  routeName: 'map',
                   icon: Icons.location_on_outlined,
                   label: 'Карта',
-                  isActive: routeName == 'map',
-                  onTap: () {
-                    Navigator.pushReplacementNamed(context, '/map');
-                  },
+                  isActive: routeName == '/map',
+                  isDark: isDark,
+                  onTap: () => Navigator.pushReplacementNamed(context, '/map'),
                 ),
                 _NavItem(
                   path: '/profile',
-                  routeName: 'profile',
                   icon: Icons.person_outline,
                   label: 'Профиль',
-                  isActive: routeName == 'profile',
-                  onTap: () {
-                    Navigator.pushReplacementNamed(context, '/profile');
-                  },
+                  isActive: routeName == '/profile',
+                  isDark: isDark,
+                  onTap: () => Navigator.pushReplacementNamed(context, '/profile'),
                 ),
               ],
             ),
@@ -104,18 +100,18 @@ class BottomNav extends StatelessWidget {
 
 class _NavItem extends StatefulWidget {
   final String path;
-  final String routeName;
   final IconData icon;
   final String label;
   final bool isActive;
+  final bool isDark;
   final VoidCallback onTap;
 
   const _NavItem({
     required this.path,
-    required this.routeName,
     required this.icon,
     required this.label,
     required this.isActive,
+    required this.isDark,
     required this.onTap,
   });
 
@@ -143,12 +139,28 @@ class _NavItemState extends State<_NavItem> with SingleTickerProviderStateMixin 
 
   @override
   Widget build(BuildContext context) {
+    final Color activeColor = widget.isDark
+        ? const Color(0xFF00F0FF)
+        : const Color(0xFF0088DD);
+    final Color inactiveColor = widget.isDark
+        ? const Color(0xFF8A8A9E)
+        : const Color(0xFF5A5A6E);
+    final Color activeTextColor = widget.isDark
+        ? Colors.white
+        : const Color(0xFF0C0C1C);
+    final Color gradientStart = widget.isDark
+        ? const Color(0xFF00F0FF)
+        : const Color(0xFF0088DD);
+    final Color gradientEnd = widget.isDark
+        ? const Color(0xFFAA00FF)
+        : const Color(0xFF8800DD);
+
     return GestureDetector(
       onTap: widget.onTap,
       behavior: HitTestBehavior.opaque,
       child: TweenAnimationBuilder<double>(
         duration: const Duration(milliseconds: 200),
-        tween: Tween(begin: 1.0, end: widget.isActive ? 1.1 : 1.0),
+        tween: Tween(begin: 1.0, end: widget.isActive ? 1.05 : 1.0),
         curve: Curves.easeInOut,
         builder: (context, scale, child) {
           return Transform.scale(
@@ -169,11 +181,11 @@ class _NavItemState extends State<_NavItem> with SingleTickerProviderStateMixin 
                           right: 0,
                           child: Center(
                             child: Container(
-                              width: 40,
+                              width: 48,
                               height: 4,
                               decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [Color(0xFF00F0FF), Color(0xFFAA00FF)],
+                                gradient: LinearGradient(
+                                  colors: [gradientStart, gradientEnd],
                                 ),
                                 borderRadius: BorderRadius.circular(2),
                               ),
@@ -195,16 +207,16 @@ class _NavItemState extends State<_NavItem> with SingleTickerProviderStateMixin 
                                   height: 32,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    color: const Color(0xFF00F0FF).withOpacity(
+                                    color: gradientStart.withOpacity(
                                       0.1 + _pulseController.value * 0.2,
                                     ),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: const Color(0xFF00F0FF).withOpacity(
+                                        color: gradientStart.withOpacity(
                                           0.1 + _pulseController.value * 0.2,
                                         ),
-                                        blurRadius: 8,
-                                        spreadRadius: 0,
+                                        blurRadius: 12,
+                                        spreadRadius: 2,
                                       ),
                                     ],
                                   ),
@@ -215,9 +227,7 @@ class _NavItemState extends State<_NavItem> with SingleTickerProviderStateMixin 
                           // Icon
                           Icon(
                             widget.icon,
-                            color: widget.isActive
-                                ? const Color(0xFF00F0FF)
-                                : const Color(0xFF8A8A9E),
+                            color: widget.isActive ? activeColor : inactiveColor,
                             size: 24,
                           ),
                         ],
@@ -228,13 +238,9 @@ class _NavItemState extends State<_NavItem> with SingleTickerProviderStateMixin 
                   Text(
                     widget.label,
                     style: TextStyle(
-                      color: widget.isActive
-                          ? Colors.white
-                          : const Color(0xFF8A8A9E),
-                      fontSize: 11,
-                      fontWeight: widget.isActive
-                          ? FontWeight.w600
-                          : FontWeight.w400,
+                      color: widget.isActive ? activeTextColor : inactiveColor,
+                      fontSize: 12,
+                      fontWeight: widget.isActive ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),
                 ],

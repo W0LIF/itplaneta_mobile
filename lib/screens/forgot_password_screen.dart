@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'dart:math';
 import '../components/glass_card.dart';
 import '../components/neo_button.dart';
 import '../router.dart';
+import '../theme/app_colors.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -13,12 +15,16 @@ class ForgotPasswordScreen extends StatefulWidget {
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
     with TickerProviderStateMixin {
   final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _captchaController = TextEditingController();
   bool _isLoading = false;
   bool _emailSent = false;
+  String _captchaValue = '';
+  int _correctAnswer = 0;
 
   late final AnimationController _bgAnimation1;
   late final AnimationController _bgAnimation2;
   late final AnimationController _logoAnimationController;
+  late final AnimationController _glowAnimationController;
   late final AnimationController _successAnimationController;
 
   @override
@@ -28,30 +34,49 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
     _bgAnimation1 = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 10),
-    )..repeat();
+    )..repeat(reverse: true);
 
     _bgAnimation2 = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 10),
-    )..repeat();
+    )..repeat(reverse: true);
 
     _logoAnimationController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 20),
     )..repeat();
 
+    _glowAnimationController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 3),
+    )..repeat(reverse: true);
+
     _successAnimationController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 600),
     );
+
+    _generateCaptcha();
+  }
+
+  void _generateCaptcha() {
+    final random = Random();
+    final num1 = random.nextInt(10);
+    final num2 = random.nextInt(10);
+    setState(() {
+      _captchaValue = '$num1 + $num2';
+      _correctAnswer = num1 + num2;
+    });
   }
 
   @override
   void dispose() {
     _emailController.dispose();
+    _captchaController.dispose();
     _bgAnimation1.dispose();
     _bgAnimation2.dispose();
     _logoAnimationController.dispose();
+    _glowAnimationController.dispose();
     _successAnimationController.dispose();
     super.dispose();
   }
@@ -63,7 +88,19 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
     }
 
     if (!_isValidEmail(_emailController.text)) {
-      _showSnackBar('Введите корректный email');
+      _showSnackBar('Введите корректный email с символом @');
+      return;
+    }
+
+    if (_captchaController.text.isEmpty) {
+      _showSnackBar('Введите ответ на капчу');
+      return;
+    }
+
+    if (int.tryParse(_captchaController.text) != _correctAnswer) {
+      _showSnackBar('Неверный ответ на капчу');
+      _generateCaptcha();
+      _captchaController.clear();
       return;
     }
 
@@ -87,8 +124,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
     setState(() {
       _emailSent = false;
       _emailController.clear();
+      _captchaController.clear();
       _successAnimationController.reset();
     });
+    _generateCaptcha();
   }
 
   bool _isValidEmail(String email) {
@@ -138,15 +177,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
               top: -MediaQuery.of(context).size.height * 0.1,
               right: -50,
               child: Transform.scale(
-                scale: 1 + _bgAnimation1.value * 0.3,
+                scale: 1 + _bgAnimation1.value * 0.5,
                 child: Container(
-                  width: 300,
-                  height: 300,
+                  width: 400,
+                  height: 400,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        const Color(0xFF00F0FF).withOpacity(0.15),
+                        AppColors.electricCyan
+                            .withValues(alpha: 0.15 * _bgAnimation1.value),
                         Colors.transparent,
                       ],
                     ),
@@ -163,15 +203,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
               bottom: -MediaQuery.of(context).size.height * 0.1,
               left: -50,
               child: Transform.scale(
-                scale: 1 + _bgAnimation2.value * 0.3,
+                scale: 1 + _bgAnimation2.value * 0.5,
                 child: Container(
-                  width: 300,
-                  height: 300,
+                  width: 400,
+                  height: 400,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        const Color(0xFFAA00FF).withOpacity(0.15),
+                        AppColors.vibrantPurple
+                            .withValues(alpha: 0.15 * _bgAnimation2.value),
                         Colors.transparent,
                       ],
                     ),
@@ -285,61 +326,62 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
   }
 
   Widget _buildResetIcon() {
-    return Stack(
-      children: [
-        // Rotating logo
-        RotationTransition(
-          turns: _logoAnimationController,
-          child: Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF00F0FF), Color(0xFFAA00FF)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+    return AnimatedBuilder(
+      animation: Listenable.merge([_logoAnimationController, _glowAnimationController]),
+      builder: (context, child) {
+        return Stack(
+          children: [
+            // Rotating logo
+            Transform.rotate(
+              angle: _logoAnimationController.value * 2 * pi,
+              child: Container(
+                width: 80,
+                height: 80,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF00F0FF), Color(0xFFAA00FF)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  shape: BoxShape.circle,
+                ),
+                child: const Center(
+                  child: Icon(
+                    Icons.auto_awesome,
+                    color: Color(0xFF0C0C1C),
+                    size: 40,
+                  ),
+                ),
               ),
-              shape: BoxShape.circle,
             ),
-            child: const Center(
-              child: Icon(
-                Icons.auto_awesome,
-                color: Color(0xFF0C0C1C),
-                size: 40,
-              ),
-            ),
-          ),
-        ),
 
-        // Glow effect
-        Positioned.fill(
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0.5, end: 1.0),
-            duration: const Duration(seconds: 2),
-            curve: Curves.easeInOut,
-            builder: (context, value, child) {
-              return Container(
+            // Glow effect
+            Positioned.fill(
+              child: Container(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
                     colors: [
-                      const Color(0xFF00F0FF).withOpacity(0.3 * value),
-                      const Color(0xFFAA00FF).withOpacity(0.3 * value),
+                      const Color(0xFF00F0FF)
+                          .withValues(alpha: 0.3 * _glowAnimationController.value),
+                      const Color(0xFFAA00FF)
+                          .withValues(alpha: 0.3 * _glowAnimationController.value),
                     ],
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF00F0FF).withOpacity(0.3 * value),
-                      blurRadius: 20 * value,
-                      spreadRadius: 5 * value,
+                      color: const Color(0xFF00F0FF)
+                          .withValues(alpha: 0.3 * _glowAnimationController.value),
+                      blurRadius: 20 + (10 * _glowAnimationController.value),
+                      spreadRadius: 5 * _glowAnimationController.value,
                     ),
                   ],
                 ),
-              );
-            },
-          ),
-        ),
-      ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -348,7 +390,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
       animation: _successAnimationController,
       builder: (context, child) {
         return Transform.scale(
-          scale: _successAnimationController.value,
+          scale: Curves.elasticOut.transform(_successAnimationController.value),
           child: Container(
             width: 80,
             height: 80,
@@ -416,6 +458,85 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
               ),
             ],
           ),
+
+          const SizedBox(height: 16),
+
+          // Captcha Input (ДОБАВЛЕНО)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Проверка безопасности',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  // Captcha display
+                  Expanded(
+                    flex: 2,
+                    child: Container(
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1A1A2E),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppColors.electricCyan.withValues(alpha: 0.3),
+                          width: 2,
+                        ),
+                      ),
+                      child: Center(
+                        child: Text(
+                          _captchaValue,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  // Captcha input
+                  Expanded(
+                    flex: 1,
+                    child: Container(
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2A2A3C),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: TextField(
+                        controller: _captchaController,
+                        keyboardType: TextInputType.number,
+                        style: const TextStyle(color: Colors.white),
+                        textAlign: TextAlign.center,
+                        decoration: InputDecoration(
+                          hintText: '=',
+                          hintStyle: const TextStyle(color: Color(0xFF8A8A9E)),
+                          border: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: const BorderSide(
+                              color: Color(0xFF00F0FF),
+                              width: 2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+
           const SizedBox(height: 24),
 
           // Send Button

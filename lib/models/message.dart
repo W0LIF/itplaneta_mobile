@@ -1,18 +1,20 @@
+// models/message.dart
 import 'package:flutter/material.dart';
 
-enum MessageType { user, assistant }
+enum MessageType {
+  user,
+  assistant,
+}
 
-class Message {
-  final String id;
-  final MessageType type;
-  final String content;
-  final StructuredData? structured;
+class Location {
+  final String name;
+  final String distance;
+  final String available;
 
-  Message({
-    required this.id,
-    required this.type,
-    required this.content,
-    this.structured,
+  Location({
+    required this.name,
+    required this.distance,
+    required this.available,
   });
 }
 
@@ -32,14 +34,16 @@ class StructuredData {
   });
 }
 
-class Location {
-  final String name;
-  final String distance;
-  final String available;
+class Message {
+  final String id;
+  final MessageType type;
+  final String content;
+  final StructuredData? structured;
 
-  Location({
-    required this.name,
-    required this.distance,
-    required this.available,
+  Message({
+    required this.id,
+    required this.type,
+    required this.content,
+    this.structured,
   });
 }
