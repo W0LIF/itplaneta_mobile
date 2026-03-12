@@ -18,6 +18,8 @@ class GlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       width: width,
@@ -27,25 +29,33 @@ class GlassCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(32),
-          splashColor: Colors.white.withOpacity(0.1),
+          splashColor: (isDark ? Colors.white : Colors.black).withOpacity(0.05),
           highlightColor: Colors.transparent,
           child: Ink(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(32),
               border: Border.all(
-                color: Colors.white.withOpacity(0.1),
+                color: isDark 
+                    ? Colors.white.withOpacity(0.1) 
+                    : Colors.white.withOpacity(0.5),
               ),
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [
-                  const Color(0xFF1A1A2E).withOpacity(0.7),
-                  const Color(0xFF1A1A2E).withOpacity(0.5),
-                ],
+                colors: isDark
+                    ? [
+                        const Color(0xFF1A1A2E).withOpacity(0.7),
+                        const Color(0xFF1A1A2E).withOpacity(0.5),
+                      ]
+                    : [
+                        Colors.white.withOpacity(0.9),
+                        Colors.white.withOpacity(0.7),
+                      ],
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.25),
+                  color: (isDark ? Colors.black : Colors.grey.withOpacity(0.5))
+                      .withOpacity(isDark ? 0.25 : 0.1),
                   blurRadius: 30,
                   offset: const Offset(0, 10),
                 ),
@@ -56,7 +66,9 @@ class GlassCard extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(32),
                 border: Border.all(
-                  color: Colors.white.withOpacity(0.1),
+                  color: isDark 
+                      ? Colors.white.withOpacity(0.1) 
+                      : Colors.black.withOpacity(0.05),
                   width: 0.5,
                 ),
               ),

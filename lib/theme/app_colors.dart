@@ -12,6 +12,14 @@ class AppColors {
   static const Color emerald = Color(0xFF00E676);
   static const Color electricPink = Color(0xFFFF1A6B);
 
+  // Светлая палитра (Apple-style / Modern Clean)
+  static const Color lightBackground = Color(0xFFF2F2F7);
+  static const Color lightSurface = Color(0xFFFFFFFF);
+  static const Color lightTextPrimary = Color(0xFF1C1C1E);
+  static const Color lightTextSecondary = Color(0xFF8E8E93);
+  static const Color lightAccentPurple = Color(0xFF8800DD);
+  static const Color lightAccentCyan = Color(0xFF0088DD);
+
   // Полупрозрачные варианты
   static Color get borderWhite10 => white.withOpacity(0.1);
   static Color get darkBlue70 => darkBlue.withOpacity(0.7);
