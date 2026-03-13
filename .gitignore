@@ -48,7 +48,7 @@ app.*.map.json
 backend/.venv/
 backend/__pycache__/
 backend/*.py[cod]
-backend/.env
+.env
 
 # Data storage (результаты парсинга)
 backend/data/

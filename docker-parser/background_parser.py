@@ -41,6 +41,8 @@ if __name__ == '__main__':
                        help='Интервал между циклами парсинга в секундах')
     parser.add_argument('--run_once', action='store_true', 
                        help='Запустить один цикл и завершиться')
+    parser.add_argument('--city', type=str, default='piter', 
+                       help='Город для парсинга')
     
     args = parser.parse_args()
     
