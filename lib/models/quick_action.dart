@@ -7,6 +7,7 @@ class QuickAction {
   final Color endColor;
   final bool isActive;
   final bool hasAlert;
+  final String? route;
 
   QuickAction({
     required this.icon,
@@ -15,5 +16,6 @@ class QuickAction {
     required this.endColor,
     this.isActive = false,
     this.hasAlert = false,
+    this.route,
   });
 }

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import '../models/message.dart';
 import '../components/message_bubble.dart';
+import '../components/bottom_nav.dart';
 import '../theme/app_colors.dart';
-import '../theme/app_text_styles.dart';
 import '../router.dart';
 import 'dart:ui' as ui;
+import 'package:flutter/services.dart';
+
 class Chat extends StatefulWidget {
   const Chat({super.key});
 
@@ -17,6 +19,7 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
   final TextEditingController _inputController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   late final AnimationController _sendButtonAnimation;
+  late final AnimationController _pulseAnimation;
 
   @override
   void initState() {
@@ -26,6 +29,11 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
       vsync: this,
       duration: const Duration(milliseconds: 200),
     );
+
+    _pulseAnimation = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 2),
+    )..repeat(reverse: true);
 
     // Initialize with sample messages
     _messages.addAll([
@@ -67,6 +75,7 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
     _inputController.dispose();
     _scrollController.dispose();
     _sendButtonAnimation.dispose();
+    _pulseAnimation.dispose();
     super.dispose();
   }
 
@@ -98,114 +107,167 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
 
     // Simulate AI response
     Future.delayed(const Duration(seconds: 1), () {
-      setState(() {
-        _messages.add(Message(
-          id: (DateTime.now().millisecondsSinceEpoch + 1).toString(),
-          type: MessageType.assistant,
-          content: 'Я помогу вам с этим вопросом. Дайте мне секунду...',
-        ));
-      });
-      _scrollToBottom();
+      if (mounted) {
+        setState(() {
+          _messages.add(Message(
+            id: (DateTime.now().millisecondsSinceEpoch + 1).toString(),
+            type: MessageType.assistant,
+            content: 'Я помогу вам с этим вопросом. Дайте мне секунду...',
+          ));
+        });
+        _scrollToBottom();
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isSmallScreen = screenWidth < 600;
+
     return Scaffold(
-      backgroundColor: AppColors.cosmicBlack,
+      backgroundColor: isDark ? AppColors.cosmicBlack : const Color(0xFFF5F5F7),
       body: Column(
         children: [
-          _buildHeader(),
+          _buildHeader(isDark),
           Expanded(
-            child: _buildMessagesList(),
+            child: _buildMessagesList(isSmallScreen),
           ),
-          _buildInput(),
+          _buildInput(isDark),
+          const BottomNav(),
         ],
       ),
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(bool isDark) {
     return Container(
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
-            color: AppColors.white.withOpacity(0.1),
+            color: (isDark ? Colors.white : Colors.black).withOpacity(0.1),
           ),
         ),
+        color: isDark ? const Color(0xFF1A1A2E).withOpacity(0.8) : Colors.white.withOpacity(0.8),
       ),
-      child: ClipRRect(
+      child: ClipRect(
         child: BackdropFilter(
           filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
           child: Container(
-            color: AppColors.darkBlue.withOpacity(0.8),
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                // Back button
                 GestureDetector(
                   onTap: () => Navigator.pushReplacementNamed(context, AppRouter.hub),
-                  child: const Icon(
-                    Icons.arrow_back_ios_new,
-                    color: AppColors.white,
-                    size: 20,
-                  ),
-                ),
-
-                const SizedBox(width: 16),
-
-                // Avatar
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [AppColors.electricCyan, AppColors.vibrantPurple],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2A2A3C),
+                      shape: BoxShape.circle,
                     ),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.location_on,
-                      color: AppColors.cosmicBlack,
+                    child: const Icon(
+                      Icons.arrow_back,
+                      color: AppColors.white,
                       size: 20,
                     ),
                   ),
                 ),
-
                 const SizedBox(width: 12),
-
-                // Title
+                Stack(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [AppColors.electricCyan, AppColors.vibrantPurple],
+                        ),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Center(
+                        child: Icon(
+                          Icons.auto_awesome,
+                          color: AppColors.cosmicBlack,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: AnimatedBuilder(
+                        animation: _pulseAnimation,
+                        builder: (context, child) {
+                          return Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.electricCyan.withOpacity(0.3 * _pulseAnimation.value),
+                                  blurRadius: 10 + (10 * _pulseAnimation.value),
+                                  spreadRadius: 2 * _pulseAnimation.value,
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text(
-                        'Цифровой помощник',
+                    children: [
+                      const Text(
+                        'AI Помощник',
                         style: TextStyle(
                           color: AppColors.white,
                           fontWeight: FontWeight.w500,
                           fontSize: 16,
                         ),
                       ),
-                      Text(
-                        'онлайн • Самара',
-                        style: TextStyle(
-                          color: AppColors.emerald,
-                          fontSize: 12,
-                        ),
+                      Row(
+                        children: [
+                          AnimatedBuilder(
+                            animation: _pulseAnimation,
+                            builder: (context, child) {
+                              return Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: AppColors.emerald.withOpacity(0.5 + 0.5 * _pulseAnimation.value),
+                                  shape: BoxShape.circle,
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(width: 4),
+                          const Text(
+                            'онлайн • Самара',
+                            style: TextStyle(
+                              color: AppColors.emerald,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-
-                // More button
-                const Icon(
-                  Icons.more_vert,
-                  color: AppColors.white,
-                  size: 24,
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2A2A3C),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.more_vert,
+                    color: AppColors.white,
+                    size: 20,
+                  ),
                 ),
               ],
             ),
@@ -215,51 +277,38 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildMessagesList() {
+  Widget _buildMessagesList(bool isSmallScreen) {
     return ListView.builder(
       controller: _scrollController,
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
       itemCount: _messages.length,
       itemBuilder: (context, index) {
         final message = _messages[index];
         return Padding(
           padding: const EdgeInsets.only(bottom: 16),
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: const Duration(milliseconds: 500),
-            builder: (context, value, child) {
-              return Opacity(
-                opacity: value,
-                child: Transform.translate(
-                  offset: Offset(0, 20 * (1 - value)),
-                  child: child,
-                ),
-              );
-            },
-            child: MessageBubble(
-              message: message,
-              isUser: message.type == MessageType.user,
-            ),
+          child: MessageBubble(
+            message: message,
+            isUser: message.type == MessageType.user,
           ),
         );
       },
     );
   }
 
-  Widget _buildInput() {
+  Widget _buildInput(bool isDark) {
     return Container(
       decoration: BoxDecoration(
         border: Border(
           top: BorderSide(
-            color: AppColors.white.withOpacity(0.1),
+            color: (isDark ? Colors.white : Colors.black).withOpacity(0.1),
           ),
         ),
+        color: isDark ? const Color(0xFF1A1A2E).withOpacity(0.8) : Colors.white.withOpacity(0.8),
       ),
-      child: ClipRRect(
+      child: ClipRect(
         child: BackdropFilter(
           filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
           child: Container(
-            color: AppColors.darkBlue.withOpacity(0.8),
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
@@ -273,18 +322,28 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
                       controller: _inputController,
                       onSubmitted: (_) => _handleSend(),
                       style: const TextStyle(color: AppColors.white),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         hintText: 'Напишите сообщение...',
-                        hintStyle: TextStyle(color: AppColors.microText),
+                        hintStyle: const TextStyle(color: AppColors.microText),
                         border: InputBorder.none,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(32),
+                          borderSide: BorderSide(
+                            color: isDark ? AppColors.electricCyan : const Color(0xFF0088DD),
+                            width: 2,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 12),
                 GestureDetector(
-                  onTapDown: (_) => _sendButtonAnimation.forward(),
+                  onTapDown: (_) {
+                    _sendButtonAnimation.forward();
+                    HapticFeedback.lightImpact();
+                  },
                   onTapUp: (_) => _sendButtonAnimation.reverse(),
                   onTapCancel: () => _sendButtonAnimation.reverse(),
                   onTap: _handleSend,
@@ -297,19 +356,12 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
                           width: 56,
                           height: 56,
                           decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [AppColors.electricCyan, AppColors.vibrantPurple],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
+                            gradient: LinearGradient(
+                              colors: isDark
+                                  ? [AppColors.electricCyan, AppColors.vibrantPurple]
+                                  : [const Color(0xFF0088DD), const Color(0xFF8800DD)],
                             ),
                             shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.electricCyan.withOpacity(0.3),
-                                blurRadius: 12,
-                                spreadRadius: 0,
-                              ),
-                            ],
                           ),
                           child: const Center(
                             child: Icon(
