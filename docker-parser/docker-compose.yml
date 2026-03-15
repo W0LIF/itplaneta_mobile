@@ -1,11 +1,24 @@
-version: '"3.8"' 
-services: 
-  parser: 
-    build: . 
-    container_name: piter 
+services:
+  # Сервис для Питера
+  parser-piter:
+    build: ./piter  # Docker идет в папку piter и собирает там образ
+    container_name: piter
     ports:
-      - "8000:8000"
-    volumes: 
-      - ./data:/app/data 
-    environment: 
-      - PARSER_CITY=piter  
+      - "8000:8000" # FastAPI Питера будет на http://localhost:8000
+    volumes:
+      - ./data/piter:/app/backend/data/piter # Маппим папку данных
+    environment:
+      - PARSER_CITY=piter
+    restart: unless-stopped
+
+  # Сервис для Самары
+  parser-samara:
+    build: ./samara # Docker идет в папку samara и собирает там образ
+    container_name: samara
+    ports:
+      - "8001:8000" # FastAPI Самары будет на http://localhost:8001
+    volumes:
+      - ./data/samara:/app/backend/data/samara
+    environment:
+      - PARSER_CITY=samara
+    restart: unless-stopped
