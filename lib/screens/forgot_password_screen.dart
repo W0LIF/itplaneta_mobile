@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
+import 'package:provider/provider.dart';  // ✅ Добавить импорт
 import '../components/glass_card.dart';
 import '../components/neo_button.dart';
 import '../router.dart';
 import '../theme/app_colors.dart';
+import '../services/auth_service.dart';  // ✅ Добавить импорт
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -18,6 +20,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
   final TextEditingController _captchaController = TextEditingController();
   bool _isLoading = false;
   bool _emailSent = false;
+  String? _errorMessage;
   String _captchaValue = '';
   int _correctAnswer = 0;
 
@@ -81,24 +84,26 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
     super.dispose();
   }
 
-  void _handleResetPassword() {
+  // ✅ ИСПРАВЛЕНО: используем AuthService
+  Future<void> _handleResetPassword() async {
+    // Валидация
     if (_emailController.text.isEmpty) {
-      _showSnackBar('Введите email');
+      _showError('Введите email');
       return;
     }
 
     if (!_isValidEmail(_emailController.text)) {
-      _showSnackBar('Введите корректный email с символом @');
+      _showError('Введите корректный email с символом @');
       return;
     }
 
     if (_captchaController.text.isEmpty) {
-      _showSnackBar('Введите ответ на капчу');
+      _showError('Введите ответ на капчу');
       return;
     }
 
     if (int.tryParse(_captchaController.text) != _correctAnswer) {
-      _showSnackBar('Неверный ответ на капчу');
+      _showError('Неверный ответ на капчу');
       _generateCaptcha();
       _captchaController.clear();
       return;
@@ -106,10 +111,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
 
     setState(() {
       _isLoading = true;
+      _errorMessage = null;
     });
 
-    // Simulate API call
-    Future.delayed(const Duration(seconds: 2), () {
+    try {
+      // Вызов API для сброса пароля
+      await AuthService().forgotPassword(_emailController.text);
+
       if (mounted) {
         setState(() {
           _isLoading = false;
@@ -117,7 +125,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
         });
         _successAnimationController.forward();
       }
-    });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = e.toString().replaceAll('Exception: ', '');
+        });
+      }
+    }
   }
 
   void _handleResendEmail() {
@@ -125,6 +140,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
       _emailSent = false;
       _emailController.clear();
       _captchaController.clear();
+      _errorMessage = null;
       _successAnimationController.reset();
     });
     _generateCaptcha();
@@ -134,14 +150,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
     return email.contains('@') && email.contains('.');
   }
 
-  void _showSnackBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: const Color(0xFFFF1A6B),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+  void _showError(String message) {
+    setState(() {
+      _errorMessage = message;
+    });
   }
 
   @override
@@ -150,10 +162,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
       backgroundColor: const Color(0xFF0C0C1C),
       body: Stack(
         children: [
-          // Animated background
           _buildAnimatedBackground(),
-
-          // Content
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
@@ -222,8 +231,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
             );
           },
         ),
-
-        // Grid pattern
         Positioned.fill(
           child: CustomPaint(
             painter: ForgotPasswordGridPainter(),
@@ -237,11 +244,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        // Back Button
         _buildBackButton(),
         const SizedBox(height: 24),
-
-        // Main Card
         _buildMainCard(),
       ],
     );
@@ -276,12 +280,34 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
   Widget _buildMainCard() {
     return Column(
       children: [
-        // Icon & Title
         _buildIconAndTitle(),
-
         const SizedBox(height: 24),
 
-        // Form or Success
+        // Show error if any
+        if (_errorMessage != null) ...[
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFF1A6B).withOpacity(0.1),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFFF1A6B)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.error, color: Color(0xFFFF1A6B)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    _errorMessage!,
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+
         _emailSent ? _buildSuccessCard() : _buildFormCard(),
       ],
     );
@@ -290,14 +316,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
   Widget _buildIconAndTitle() {
     return Column(
       children: [
-        // Animated Icon
-        !_emailSent
-            ? _buildResetIcon()
-            : _buildSuccessIcon(),
-
+        !_emailSent ? _buildResetIcon() : _buildSuccessIcon(),
         const SizedBox(height: 24),
-
-        // Title
         Text(
           _emailSent ? 'Письмо отправлено!' : 'Восстановление пароля',
           style: const TextStyle(
@@ -307,10 +327,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
           ),
           textAlign: TextAlign.center,
         ),
-
         const SizedBox(height: 8),
-
-        // Subtitle
         Text(
           _emailSent
               ? 'Проверьте свою почту для сброса пароля'
@@ -331,7 +348,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
       builder: (context, child) {
         return Stack(
           children: [
-            // Rotating logo
             Transform.rotate(
               angle: _logoAnimationController.value * 2 * pi,
               child: Container(
@@ -354,8 +370,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                 ),
               ),
             ),
-
-            // Glow effect
             Positioned.fill(
               child: Container(
                 decoration: BoxDecoration(
@@ -420,7 +434,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
       padding: const EdgeInsets.all(32),
       child: Column(
         children: [
-          // Email Input
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -442,7 +455,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
                   style: const TextStyle(color: Colors.white),
-                  autofocus: true,
+                  enabled: !_isLoading,
                   decoration: InputDecoration(
                     prefixIcon: const Icon(
                       Icons.email_outlined,
@@ -461,7 +474,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
 
           const SizedBox(height: 16),
 
-          // Captcha Input (ДОБАВЛЕНО)
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -476,7 +488,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
               const SizedBox(height: 8),
               Row(
                 children: [
-                  // Captcha display
                   Expanded(
                     flex: 2,
                     child: Container(
@@ -502,7 +513,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                     ),
                   ),
                   const SizedBox(width: 12),
-                  // Captcha input
                   Expanded(
                     flex: 1,
                     child: Container(
@@ -516,6 +526,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                         keyboardType: TextInputType.number,
                         style: const TextStyle(color: Colors.white),
                         textAlign: TextAlign.center,
+                        enabled: !_isLoading,
                         decoration: InputDecoration(
                           hintText: '=',
                           hintStyle: const TextStyle(color: Color(0xFF8A8A9E)),
@@ -539,7 +550,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
 
           const SizedBox(height: 24),
 
-          // Send Button
           NeoButton(
             onPressed: _isLoading ? null : _handleResetPassword,
             variant: NeoButtonVariant.primary,
@@ -575,7 +585,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
 
           const SizedBox(height: 16),
 
-          // Info Text
           const Text(
             'Мы отправим инструкции по восстановлению пароля на указанный email',
             style: TextStyle(
@@ -594,7 +603,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
       padding: const EdgeInsets.all(32),
       child: Column(
         children: [
-          // Mail Icon
           Container(
             width: 64,
             height: 64,
@@ -613,7 +621,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
 
           const SizedBox(height: 24),
 
-          // Email info
           Column(
             children: [
               const Text(
@@ -637,10 +644,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
 
           const SizedBox(height: 24),
 
-          // Instructions
-          Column(
+          const Column(
             children: [
-              const Text(
+              Text(
                 'Перейдите по ссылке в письме для создания нового пароля',
                 style: TextStyle(
                   color: Color(0xFFB0B0C0),
@@ -648,8 +654,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 8),
-              const Text(
+              SizedBox(height: 8),
+              Text(
                 'Если письмо не пришло в течение 5 минут, проверьте папку «Спам»',
                 style: TextStyle(
                   color: Color(0xFFB0B0C0),
@@ -662,7 +668,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
 
           const SizedBox(height: 24),
 
-          // Action Buttons
           Column(
             children: [
               NeoButton(
@@ -695,7 +700,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
   }
 }
 
-// Grid pattern painter
 class ForgotPasswordGridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
@@ -705,12 +709,10 @@ class ForgotPasswordGridPainter extends CustomPainter {
 
     const spacing = 60.0;
 
-    // Draw vertical lines
     for (double x = 0; x < size.width; x += spacing) {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
     }
 
-    // Draw horizontal lines
     for (double y = 0; y < size.height; y += spacing) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
     }

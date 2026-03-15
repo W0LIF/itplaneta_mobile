@@ -4,8 +4,11 @@ import 'dart:ui' show ImageFilter;
 import '../components/glass_card.dart';
 import '../components/bottom_nav.dart';
 import '../components/accordion.dart';
+import '../components/neo_button.dart';
 import '../theme/app_colors.dart';
 import '../providers/theme_provider.dart';
+import '../providers/auth_provider.dart';  // ✅ Добавить импорт
+import '../router.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -18,6 +21,16 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
   bool notificationsEnabled = true;
   String language = 'ru';
   bool soundEnabled = true;
+
+  // Контроллеры для смены пароля
+  final TextEditingController _currentPasswordController = TextEditingController();
+  final TextEditingController _newPasswordController = TextEditingController();
+  final TextEditingController _confirmPasswordController = TextEditingController();
+  bool _showCurrentPassword = false;
+  bool _showNewPassword = false;
+  bool _showConfirmPassword = false;
+  bool _isChangingPassword = false;
+  String? _passwordError;
 
   late final AnimationController _bgAnimationController1;
   late final AnimationController _bgAnimationController2;
@@ -52,6 +65,9 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
     for (var controller in _hoverControllers) {
       controller.dispose();
     }
+    _currentPasswordController.dispose();
+    _newPasswordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -69,9 +85,250 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
     return language == 'ru' ? 'Русский' : 'English';
   }
 
+  // ✅ Метод для смены пароля
+  Future<void> _handleChangePassword() async {
+    setState(() {
+      _passwordError = null;
+    });
+
+    // Валидация
+    if (_currentPasswordController.text.isEmpty) {
+      setState(() {
+        _passwordError = 'Введите текущий пароль';
+      });
+      return;
+    }
+
+    if (_newPasswordController.text.isEmpty) {
+      setState(() {
+        _passwordError = 'Введите новый пароль';
+      });
+      return;
+    }
+
+    if (_newPasswordController.text.length < 6) {
+      setState(() {
+        _passwordError = 'Пароль должен быть не менее 6 символов';
+      });
+      return;
+    }
+
+    if (_newPasswordController.text != _confirmPasswordController.text) {
+      setState(() {
+        _passwordError = 'Пароли не совпадают';
+      });
+      return;
+    }
+
+    setState(() {
+      _isChangingPassword = true;
+    });
+
+    try {
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      await authProvider.changePassword(
+        currentPassword: _currentPasswordController.text,
+        newPassword: _newPasswordController.text,
+      );
+
+      // Успех - показываем сообщение и закрываем форму
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Пароль успешно изменен'),
+            backgroundColor: Colors.green,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        setState(() {
+          _isChangingPassword = false;
+          _currentPasswordController.clear();
+          _newPasswordController.clear();
+          _confirmPasswordController.clear();
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isChangingPassword = false;
+          _passwordError = e.toString().replaceAll('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  // ✅ Диалог смены пароля
+  void _showChangePasswordDialog() {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        return AlertDialog(
+          backgroundColor: isDark ? const Color(0xFF1A1A2E) : Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Text(
+            'Смена пароля',
+            style: TextStyle(
+              color: isDark ? Colors.white : AppColors.cosmicBlack,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_passwordError != null) ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFF1A6B).withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFFF1A6B)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.error, color: Color(0xFFFF1A6B), size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _passwordError!,
+                            style: const TextStyle(color: Color(0xFFFF1A6B), fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+
+                // Текущий пароль
+                _buildPasswordField(
+                  controller: _currentPasswordController,
+                  label: 'Текущий пароль',
+                  isDark: isDark,
+                  isVisible: _showCurrentPassword,
+                  onVisibilityToggle: () {
+                    setState(() {
+                      _showCurrentPassword = !_showCurrentPassword;
+                    });
+                  },
+                ),
+                const SizedBox(height: 12),
+
+                // Новый пароль
+                _buildPasswordField(
+                  controller: _newPasswordController,
+                  label: 'Новый пароль',
+                  isDark: isDark,
+                  isVisible: _showNewPassword,
+                  onVisibilityToggle: () {
+                    setState(() {
+                      _showNewPassword = !_showNewPassword;
+                    });
+                  },
+                ),
+                const SizedBox(height: 12),
+
+                // Подтверждение пароля
+                _buildPasswordField(
+                  controller: _confirmPasswordController,
+                  label: 'Подтвердите пароль',
+                  isDark: isDark,
+                  isVisible: _showConfirmPassword,
+                  onVisibilityToggle: () {
+                    setState(() {
+                      _showConfirmPassword = !_showConfirmPassword;
+                    });
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                // Очищаем поля при закрытии
+                _currentPasswordController.clear();
+                _newPasswordController.clear();
+                _confirmPasswordController.clear();
+                setState(() {
+                  _passwordError = null;
+                });
+              },
+              child: Text(
+                'Отмена',
+                style: TextStyle(
+                  color: isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E),
+                ),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: _isChangingPassword ? null : () {
+                _handleChangePassword();
+                if (_passwordError == null) {
+                  Navigator.pop(context);
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: isDark ? AppColors.electricCyan : const Color(0xFF0088DD),
+                foregroundColor: isDark ? AppColors.cosmicBlack : Colors.white,
+              ),
+              child: _isChangingPassword
+                  ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+                  : const Text('Изменить'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildPasswordField({
+    required TextEditingController controller,
+    required String label,
+    required bool isDark,
+    required bool isVisible,
+    required VoidCallback onVisibilityToggle,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF2A2A3C) : Colors.grey.shade100,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: TextField(
+        controller: controller,
+        obscureText: !isVisible,
+        style: TextStyle(
+          color: isDark ? Colors.white : AppColors.cosmicBlack,
+        ),
+        decoration: InputDecoration(
+          labelText: label,
+          labelStyle: TextStyle(
+            color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
+          ),
+          suffixIcon: IconButton(
+            icon: Icon(
+              isVisible ? Icons.visibility_off : Icons.visibility,
+              color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
+            ),
+            onPressed: onVisibilityToggle,
+          ),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
+    final authProvider = Provider.of<AuthProvider>(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final screenWidth = MediaQuery.of(context).size.width;
     final isSmallScreen = screenWidth < 600;
@@ -81,10 +338,7 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
       backgroundColor: isDark ? AppColors.cosmicBlack : const Color(0xFFF5F5F7),
       body: Stack(
         children: [
-          // Animated background
           _buildAnimatedBackground(isDark),
-
-          // Main content
           SafeArea(
             child: SingleChildScrollView(
               child: Padding(
@@ -95,11 +349,50 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                     _buildHeader(paddingMultiplier, isDark),
                     const SizedBox(height: 24),
 
-                    // Аккордеон с настройками
                     GlassCard(
                       padding: const EdgeInsets.all(16),
                       child: Accordion(
                         items: [
+                          // Аккаунт и безопасность (НОВЫЙ РАЗДЕЛ)
+                          AccordionItem(
+                            icon: Icons.security,
+                            iconColor: isDark ? AppColors.electricCyan : const Color(0xFF0088DD),
+                            title: Text(
+                              'Аккаунт и безопасность',
+                              style: TextStyle(
+                                color: isDark ? Colors.white : AppColors.cosmicBlack,
+                              ),
+                            ),
+                            content: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildLinkTile(
+                                  icon: Icons.email,
+                                  title: 'Email: ${authProvider.user?.email ?? 'не указан'}',
+                                  onTap: () {}, // TODO: смена email
+                                  isDark: isDark,
+                                  showArrow: false,
+                                ),
+                                const Divider(color: Color(0xFF2A2A3C)),
+                                _buildLinkTile(
+                                  icon: Icons.phone,
+                                  title: 'Телефон: ${authProvider.user?.phone ?? 'не указан'}',
+                                  onTap: () {}, // TODO: смена телефона
+                                  isDark: isDark,
+                                  showArrow: false,
+                                ),
+                                const Divider(color: Color(0xFF2A2A3C)),
+                                _buildLinkTile(
+                                  icon: Icons.lock,
+                                  title: 'Сменить пароль',
+                                  onTap: _showChangePasswordDialog,
+                                  isDark: isDark,
+                                  showArrow: true,
+                                ),
+                              ],
+                            ),
+                          ),
+
                           // Основные настройки
                           AccordionItem(
                             icon: Icons.settings,
@@ -207,6 +500,7 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                                   title: 'Управление данными',
                                   onTap: () {},
                                   isDark: isDark,
+                                  showArrow: true,
                                 ),
                                 const Divider(color: Color(0xFF2A2A3C)),
                                 _buildLinkTile(
@@ -214,6 +508,7 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                                   title: 'Безопасность',
                                   onTap: () {},
                                   isDark: isDark,
+                                  showArrow: true,
                                 ),
                                 const Divider(color: Color(0xFF2A2A3C)),
                                 _buildLinkTile(
@@ -221,6 +516,7 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                                   title: 'Политика конфиденциальности',
                                   onTap: () {},
                                   isDark: isDark,
+                                  showArrow: true,
                                 ),
                               ],
                             ),
@@ -348,6 +644,7 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                                   title: 'FAQ',
                                   onTap: () {},
                                   isDark: isDark,
+                                  showArrow: true,
                                 ),
                                 const Divider(color: Color(0xFF2A2A3C)),
                                 _buildLinkTile(
@@ -355,6 +652,7 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                                   title: 'Связаться с поддержкой',
                                   onTap: () {},
                                   isDark: isDark,
+                                  showArrow: true,
                                 ),
                                 const Divider(color: Color(0xFF2A2A3C)),
                                 _buildLinkTile(
@@ -362,6 +660,7 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                                   title: 'Руководство пользователя',
                                   onTap: () {},
                                   isDark: isDark,
+                                  showArrow: true,
                                 ),
                               ],
                             ),
@@ -379,7 +678,6 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
             ),
           ),
 
-          // Bottom Navigation
           const Positioned(
             left: 0,
             right: 0,
@@ -577,6 +875,7 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
     required String title,
     required VoidCallback onTap,
     required bool isDark,
+    bool showArrow = true,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -601,11 +900,12 @@ class _SettingsScreenState extends State<SettingsScreen> with TickerProviderStat
                 ),
               ),
             ),
-            Icon(
-              Icons.chevron_right,
-              color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
-              size: 20,
-            ),
+            if (showArrow)
+              Icon(
+                Icons.chevron_right,
+                color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
+                size: 20,
+              ),
           ],
         ),
       ),

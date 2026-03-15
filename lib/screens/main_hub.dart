@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'dart:ui' as ui;
+import 'package:provider/provider.dart';  // ✅ Добавить импорт
 import '../components/glass_card.dart';
 import '../router.dart';
 import '../models/quick_action.dart';
 import '../theme/app_colors.dart';
 import '../components/bottom_nav.dart';
+import '../providers/auth_provider.dart';  // ✅ Добавить импорт
 
 class MainHub extends StatefulWidget {
   const MainHub({super.key});
@@ -112,15 +114,19 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
   }
 
   void _openMenu() {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (context) => _buildMenuSheet(),
+      builder: (context) => _buildMenuSheet(authProvider),
     );
   }
 
-  Widget _buildMenuSheet() {
+  Widget _buildMenuSheet(AuthProvider authProvider) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final user = authProvider.user;
+    final stats = authProvider.stats;
 
     return Container(
       decoration: BoxDecoration(
@@ -140,18 +146,90 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                'Меню',
-                style: TextStyle(
-                  color: isDark ? Colors.white : AppColors.cosmicBlack,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
+
+            // User info in menu
+            if (user != null) ...[
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 50,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: isDark
+                              ? [AppColors.electricCyan, AppColors.vibrantPurple]
+                              : [const Color(0xFF0088DD), const Color(0xFF8800DD)],
+                        ),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: Text(
+                          user.name?.isNotEmpty == true ? user.name![0].toUpperCase() : '?',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            user.name ?? 'Пользователь',
+                            style: TextStyle(
+                              color: isDark ? Colors.white : AppColors.cosmicBlack,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          Text(
+                            user.email,
+                            style: TextStyle(
+                              color: isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E),
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            Divider(color: isDark ? const Color(0xFF2A2A3C) : const Color(0xFFE0E0E0)),
+              Divider(color: isDark ? const Color(0xFF2A2A3C) : const Color(0xFFE0E0E0)),
+
+              // Quick stats in menu
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _buildMenuStat(
+                      value: '${stats['query_count'] ?? 0}',
+                      label: 'Запросов',
+                      isDark: isDark,
+                    ),
+                    _buildMenuStat(
+                      value: '${stats['streak_days'] ?? 0}',
+                      label: 'Дней',
+                      isDark: isDark,
+                    ),
+                    _buildMenuStat(
+                      value: '${stats['achievements_count'] ?? 0}',
+                      label: 'Наград',
+                      isDark: isDark,
+                    ),
+                  ],
+                ),
+              ),
+              Divider(color: isDark ? const Color(0xFF2A2A3C) : const Color(0xFFE0E0E0)),
+            ],
+
             _buildMenuItem(
               icon: Icons.person_outline,
               title: 'Личный кабинет',
@@ -214,6 +292,33 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
     );
   }
 
+  Widget _buildMenuStat({
+    required String value,
+    required String label,
+    required bool isDark,
+  }) {
+    return Column(
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            color: isDark ? AppColors.electricCyan : const Color(0xFF0088DD),
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: TextStyle(
+            color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
+            fontSize: 12,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildMenuItem({
     required IconData icon,
     required String title,
@@ -257,54 +362,34 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    // Получаем тему здесь, а не через параметры
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final screenWidth = MediaQuery.of(context).size.width;
     final isSmallScreen = screenWidth < 600;
-
-    print('MainHub build - isDark: $isDark'); // Для отладки
+    final authProvider = Provider.of<AuthProvider>(context); // ✅ Получаем провайдер
+    final user = authProvider.user;
+    final stats = authProvider.stats;
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.cosmicBlack : const Color(0xFFF5F5F7),
       body: SafeArea(
         child: Stack(
           children: [
-            // Animated background
             _buildAnimatedBackground(isDark),
-
-            // Main content
             SingleChildScrollView(
               padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
               child: Column(
                 children: [
                   const SizedBox(height: 12),
-
-                  // Top Navigation
-                  _buildTopNavigation(isDark),
-
+                  _buildTopNavigation(isDark, user, stats), // ✅ Передаем user и stats
                   const SizedBox(height: 24),
-
-                  // Weather Widget
                   _buildWeatherWidget(isDark),
-
                   const SizedBox(height: 24),
-
-                  // Quick Actions
                   _buildQuickActions(isDark),
-
                   const SizedBox(height: 24),
-
-                  // AI Chat Input
                   _buildVoiceInput(isDark),
-
                   const SizedBox(height: 24),
-
-                  // Context Widgets
                   _buildContextWidgets(isDark),
-
                   const SizedBox(height: 24),
-
-                  // Event Feed
                   _buildEventFeed(isDark),
                 ],
               ),
@@ -370,18 +455,16 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildTopNavigation(bool isDark) {
+  Widget _buildTopNavigation(bool isDark, user, Map<String, dynamic> stats) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Menu button
         IconButton(
           onPressed: _openMenu,
           icon: Icon(Icons.menu, color: isDark ? AppColors.white : AppColors.cosmicBlack),
         ),
 
-        // City selector
         Flexible(
           child: TextButton.icon(
             onPressed: () {},
@@ -414,7 +497,6 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
           ),
         ),
 
-        // Notification and profile
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -437,11 +519,31 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
                 ),
               ],
             ),
-            IconButton(
-              onPressed: _navigateToProfile,
-              icon: Icon(
-                Icons.person_outline,
-                color: isDark ? AppColors.white : AppColors.cosmicBlack,
+            // Profile icon with user initial
+            GestureDetector(
+              onTap: _navigateToProfile,
+              child: Container(
+                width: 40,
+                height: 40,
+                margin: const EdgeInsets.only(left: 8),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: isDark
+                        ? [AppColors.electricCyan, AppColors.vibrantPurple]
+                        : [const Color(0xFF0088DD), const Color(0xFF8800DD)],
+                  ),
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: Text(
+                    user?.name?.isNotEmpty == true ? user.name![0].toUpperCase() : '?',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
               ),
             ),
           ],

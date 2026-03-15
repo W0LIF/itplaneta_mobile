@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'router.dart';
 import 'providers/theme_provider.dart';
+import 'providers/auth_provider.dart';  // ✅ Добавляем AuthProvider
 import 'theme/app_colors.dart';
 
 void main() {
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => ThemeProvider(),
+    MultiProvider(  // Меняем на MultiProvider для нескольких провайдеров
+      providers: [
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => AuthProvider()), // ✅ Добавляем AuthProvider
+      ],
       child: const MyApp(),
     ),
   );
