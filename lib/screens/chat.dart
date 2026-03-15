@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';  // ✅ Добавить импорт
 import '../models/message.dart';
 import '../components/message_bubble.dart';
 import '../components/bottom_nav.dart';
@@ -6,6 +7,8 @@ import '../theme/app_colors.dart';
 import '../router.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
+import '../providers/auth_provider.dart';  // ✅ Добавить импорт
+import '../services/achievement_service.dart';  // ✅ Добавить импорт
 
 class Chat extends StatefulWidget {
   const Chat({super.key});
@@ -21,6 +24,9 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
   late final AnimationController _sendButtonAnimation;
   late final AnimationController _pulseAnimation;
 
+  bool _isLoading = false;
+  String? _errorMessage;
+
   @override
   void initState() {
     super.initState();
@@ -35,39 +41,24 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
       duration: const Duration(seconds: 2),
     )..repeat(reverse: true);
 
-    // Initialize with sample messages
-    _messages.addAll([
+    // Приветственное сообщение
+    _messages.add(
       Message(
-        id: '1',
-        type: MessageType.user,
-        content: 'Как заменить права?',
-      ),
-      Message(
-        id: '2',
+        id: 'welcome',
         type: MessageType.assistant,
-        content: 'Замена прав через Госуслуги или МФЦ. Госпошлина 2000₽, скидка 30% при оплате онлайн.',
+        content: 'Здравствуйте! Я AI помощник города. Задайте мне любой вопрос о городских услугах, документах, мероприятиях или транспорте.',
         structured: StructuredData(
-          title: 'Замена водительских прав',
+          title: 'Что я умею:',
           steps: [
-            'Записаться в МФЦ или подать заявление на Госуслугах',
-            'Оплатить госпошлину',
-            'Прийти с паспортом и старыми правами',
-            'Получить новые права через 30 минут',
+            '🗺️ Найти МФЦ и госучреждения',
+            '📄 Помочь с документами',
+            '🎭 Рассказать о событиях',
+            '🚗 Информация о транспорте',
+            '🏠 Вопросы ЖКХ',
           ],
-          location: Location(
-            name: 'МФЦ Октябрьский (ул. Советской Армии, 19)',
-            distance: '5 мин пешком',
-            available: 'есть на завтра в 15:30',
-          ),
-          documents: [
-            'Паспорт РФ',
-            'Старое водительское удостоверение',
-            'Медицинская справка (форма 003-В/у)',
-          ],
-          links: ['Госуслуги', 'Запись в МФЦ', 'Образец заявления'],
         ),
       ),
-    ]);
+    );
   }
 
   @override
@@ -89,35 +80,86 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
     }
   }
 
-  void _handleSend() {
-    if (_inputController.text.trim().isEmpty) return;
+  // ✅ ИСПРАВЛЕНО: отправка запроса к реальному API
+  Future<void> _handleSend() async {
+    if (_inputController.text.trim().isEmpty || _isLoading) return;
 
-    final newMessage = Message(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      type: MessageType.user,
-      content: _inputController.text,
-    );
+    final userMessage = _inputController.text;
 
+    // Добавляем сообщение пользователя
     setState(() {
-      _messages.add(newMessage);
+      _messages.add(Message(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        type: MessageType.user,
+        content: userMessage,
+      ));
       _inputController.clear();
+      _isLoading = true;
     });
 
     _scrollToBottom();
 
-    // Simulate AI response
-    Future.delayed(const Duration(seconds: 1), () {
+    try {
+      // Отправляем запрос к боту через AchievementService
+      final result = await achievementService.sendBotQuery(userMessage);
+
+      if (mounted) {
+        setState(() {
+          // Добавляем ответ ассистента
+          _messages.add(Message(
+            id: (DateTime.now().millisecondsSinceEpoch + 1).toString(),
+            type: MessageType.assistant,
+            content: result['response'],
+          ));
+          _isLoading = false;
+        });
+
+        // Показываем уведомление о новых достижениях
+        if (result['new_achievements'] != null && result['new_achievements'].isNotEmpty) {
+          _showAchievementNotification(result['new_achievements']);
+        }
+
+        // Обновляем статистику в AuthProvider
+        final authProvider = Provider.of<AuthProvider>(context, listen: false);
+        await authProvider.loadUserData();
+      }
+    } catch (e) {
       if (mounted) {
         setState(() {
           _messages.add(Message(
             id: (DateTime.now().millisecondsSinceEpoch + 1).toString(),
             type: MessageType.assistant,
-            content: 'Я помогу вам с этим вопросом. Дайте мне секунду...',
+            content: 'Извините, произошла ошибка. Пожалуйста, попробуйте позже.',
           ));
+          _isLoading = false;
+          _errorMessage = e.toString();
         });
-        _scrollToBottom();
       }
-    });
+    }
+
+    _scrollToBottom();
+  }
+
+  void _showAchievementNotification(List achievements) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '🎉 Новое достижение!',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            ...achievements.map((a) => Text('• ${a.title}')),
+          ],
+        ),
+        backgroundColor: Colors.green,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+      ),
+    );
   }
 
   @override
@@ -125,12 +167,13 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final screenWidth = MediaQuery.of(context).size.width;
     final isSmallScreen = screenWidth < 600;
+    final authProvider = Provider.of<AuthProvider>(context);
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.cosmicBlack : const Color(0xFFF5F5F7),
       body: Column(
         children: [
-          _buildHeader(isDark),
+          _buildHeader(isDark, authProvider),
           Expanded(
             child: _buildMessagesList(isSmallScreen),
           ),
@@ -141,7 +184,10 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildHeader(bool isDark) {
+  Widget _buildHeader(bool isDark, AuthProvider authProvider) {
+    final stats = authProvider.stats;
+    final queryCount = stats['query_count'] ?? 0;
+
     return Container(
       decoration: BoxDecoration(
         border: Border(
@@ -244,11 +290,27 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
                             },
                           ),
                           const SizedBox(width: 4),
-                          const Text(
+                          Text(
                             'онлайн • Самара',
                             style: TextStyle(
                               color: AppColors.emerald,
                               fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppColors.vibrantPurple.withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              'Запросов: $queryCount',
+                              style: const TextStyle(
+                                color: AppColors.vibrantPurple,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
                         ],
@@ -281,8 +343,51 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
     return ListView.builder(
       controller: _scrollController,
       padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
-      itemCount: _messages.length,
+      itemCount: _messages.length + (_isLoading ? 1 : 0),
       itemBuilder: (context, index) {
+        // Показываем индикатор загрузки
+        if (_isLoading && index == _messages.length) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [AppColors.electricCyan, AppColors.vibrantPurple],
+                    ),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Center(
+                    child: SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(AppColors.cosmicBlack),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2A2A3C),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Text(
+                    'Печатает...',
+                    style: TextStyle(color: AppColors.microText),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
         final message = _messages[index];
         return Padding(
           padding: const EdgeInsets.only(bottom: 16),
@@ -322,8 +427,9 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
                       controller: _inputController,
                       onSubmitted: (_) => _handleSend(),
                       style: const TextStyle(color: AppColors.white),
+                      enabled: !_isLoading,
                       decoration: InputDecoration(
-                        hintText: 'Напишите сообщение...',
+                        hintText: _isLoading ? 'Подождите...' : 'Напишите сообщение...',
                         hintStyle: const TextStyle(color: AppColors.microText),
                         border: InputBorder.none,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -341,8 +447,10 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
                 const SizedBox(width: 12),
                 GestureDetector(
                   onTapDown: (_) {
-                    _sendButtonAnimation.forward();
-                    HapticFeedback.lightImpact();
+                    if (!_isLoading) {
+                      _sendButtonAnimation.forward();
+                      HapticFeedback.lightImpact();
+                    }
                   },
                   onTapUp: (_) => _sendButtonAnimation.reverse(),
                   onTapCancel: () => _sendButtonAnimation.reverse(),
@@ -351,20 +459,31 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
                     animation: _sendButtonAnimation,
                     builder: (context, child) {
                       return Transform.scale(
-                        scale: 1 + _sendButtonAnimation.value * 0.1,
+                        scale: 1 + (_isLoading ? 0 : _sendButtonAnimation.value * 0.1),
                         child: Container(
                           width: 56,
                           height: 56,
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
-                              colors: isDark
+                              colors: _isLoading
+                                  ? [Colors.grey, Colors.grey]
+                                  : (isDark
                                   ? [AppColors.electricCyan, AppColors.vibrantPurple]
-                                  : [const Color(0xFF0088DD), const Color(0xFF8800DD)],
+                                  : [const Color(0xFF0088DD), const Color(0xFF8800DD)]),
                             ),
                             shape: BoxShape.circle,
                           ),
-                          child: const Center(
-                            child: Icon(
+                          child: Center(
+                            child: _isLoading
+                                ? const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                              ),
+                            )
+                                : const Icon(
                               Icons.send,
                               color: AppColors.cosmicBlack,
                               size: 24,

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
 import 'package:flutter/gestures.dart';
+import 'package:provider/provider.dart';
 import '../components/glass_card.dart';
 import '../components/neo_button.dart';
 import '../router.dart';
 import '../components/alert.dart';
 import '../theme/app_colors.dart';
+import '../providers/auth_provider.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -19,11 +21,8 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _captchaController = TextEditingController();
 
-  bool _isLoading = false;
   bool _showPassword = false;
   bool _rememberMe = false;
-  String? _errorMessage;
-  String? _successMessage;
 
   // Captcha
   String _captchaValue = '';
@@ -59,7 +58,6 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
       duration: const Duration(seconds: 3),
     )..repeat(reverse: true);
 
-    // Initialize particle animations
     _particleControllers = List.generate(12, (index) {
       return AnimationController(
         vsync: this,
@@ -95,75 +93,61 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     super.dispose();
   }
 
-  void _handleLogin() {
-    setState(() {
-      _errorMessage = null;
-      _successMessage = null;
-    });
-
+  void _handleLogin() async {
     if (_emailController.text.isEmpty || _passwordController.text.isEmpty) {
-      setState(() {
-        _errorMessage = 'Заполните все поля';
-      });
+      _showError('Заполните все поля');
       return;
     }
 
     if (!_emailController.text.contains('@')) {
-      setState(() {
-        _errorMessage = 'Введите корректный email с символом @';
-      });
+      _showError('Введите корректный email с символом @');
       return;
     }
 
     if (_captchaController.text.isEmpty) {
-      setState(() {
-        _errorMessage = 'Введите ответ на капчу';
-      });
+      _showError('Введите ответ на капчу');
       return;
     }
 
     if (int.tryParse(_captchaController.text) != _correctAnswer) {
-      setState(() {
-        _errorMessage = 'Неверный ответ на капчу';
-      });
+      _showError('Неверный ответ на капчу');
       _generateCaptcha();
       _captchaController.clear();
       return;
     }
 
-    setState(() => _isLoading = true);
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
 
-    // Simulate API call
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) {
-        setState(() => _isLoading = false);
+    final success = await authProvider.login(
+      _emailController.text,
+      _passwordController.text,
+    );
 
-        setState(() {
-          _successMessage = 'Вход выполнен успешно!';
-        });
+    if (success && mounted) {
+      Navigator.pushReplacementNamed(context, AppRouter.hub);
+    } else if (mounted) {
+      _showError(authProvider.error ?? 'Ошибка входа');
+    }
+  }
 
-        Future.delayed(const Duration(seconds: 1), () {
-          if (mounted) {
-            Navigator.pushReplacementNamed(context, AppRouter.onboarding);
-          }
-        });
-      }
-    });
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   void _handleSocialLogin() {
-    setState(() => _isLoading = true);
-
-    Future.delayed(const Duration(seconds: 1), () {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        Navigator.pushReplacementNamed(context, AppRouter.onboarding);
-      }
-    });
+    _showError('Вход через Google временно недоступен');
   }
 
   @override
   Widget build(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context);
+
     return Scaffold(
       backgroundColor: const Color(0xFF0C0C1C),
       body: Stack(
@@ -179,31 +163,16 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                   children: [
                     _buildLogoAndTitle(),
                     const SizedBox(height: 24),
-
-                    // Alert messages
-                    if (_errorMessage != null) ...[
+                    if (authProvider.error != null) ...[
                       Alert.error(
                         title: 'Ошибка входа',
-                        description: _errorMessage!,
-                        onClose: () => setState(() => _errorMessage = null),
+                        description: authProvider.error!,
+                        onClose: () => authProvider.clearError(),
                       ),
                       const SizedBox(height: 16),
                     ],
-
-                    if (_successMessage != null) ...[
-                      Alert.success(
-                        title: 'Успешно',
-                        description: _successMessage!,
-                        onClose: () => setState(() => _successMessage = null),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-
-                    _buildLoginForm(),
-
+                    _buildLoginForm(authProvider.isLoading),
                     const SizedBox(height: 16),
-
-                    // Footer with terms
                     _buildFooter(),
                   ],
                 ),
@@ -327,7 +296,6 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
           builder: (context, child) {
             return Stack(
               children: [
-                // Rotating logo
                 Transform.rotate(
                   angle: _logoAnimationController.value * 2 * pi,
                   child: Container(
@@ -350,7 +318,6 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                     ),
                   ),
                 ),
-                // Glow effect
                 Positioned.fill(
                   child: Container(
                     decoration: BoxDecoration(
@@ -399,12 +366,11 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     );
   }
 
-  Widget _buildLoginForm() {
+  Widget _buildLoginForm(bool isLoading) {
     return GlassCard(
       padding: const EdgeInsets.all(32),
       child: Column(
         children: [
-          // Email поле
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -419,6 +385,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
                   style: const TextStyle(color: Colors.white),
+                  enabled: !isLoading,
                   decoration: InputDecoration(
                     prefixIcon: const Icon(Icons.email_outlined, color: Color(0xFF8A8A9E), size: 20),
                     hintText: 'your@email.com',
@@ -436,7 +403,6 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
           ),
           const SizedBox(height: 16),
 
-          // Пароль поле
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -451,12 +417,13 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                   controller: _passwordController,
                   obscureText: !_showPassword,
                   style: const TextStyle(color: Colors.white),
+                  enabled: !isLoading,
                   decoration: InputDecoration(
                     prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF8A8A9E), size: 20),
                     suffixIcon: IconButton(
                       icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility,
                           color: const Color(0xFF8A8A9E), size: 20),
-                      onPressed: () => setState(() => _showPassword = !_showPassword),
+                      onPressed: isLoading ? null : () => setState(() => _showPassword = !_showPassword),
                     ),
                     hintText: '',
                     hintStyle: const TextStyle(color: Color(0xFF8A8A9E)),
@@ -473,11 +440,10 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
           ),
           const SizedBox(height: 16),
 
-          // Забыли пароль
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
-              onPressed: () => Navigator.pushNamed(context, AppRouter.forgotPassword),
+              onPressed: isLoading ? null : () => Navigator.pushNamed(context, AppRouter.forgotPassword),
               child: const Text(
                 'Забыли пароль?',
                 style: TextStyle(color: Color(0xFF00F0FF), fontSize: 14),
@@ -485,7 +451,6 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
             ),
           ),
 
-          // Captcha
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -500,7 +465,6 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
               const SizedBox(height: 8),
               Row(
                 children: [
-                  // Captcha display
                   Expanded(
                     flex: 2,
                     child: Container(
@@ -526,7 +490,6 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                     ),
                   ),
                   const SizedBox(width: 12),
-                  // Captcha input
                   Expanded(
                     flex: 1,
                     child: Container(
@@ -540,6 +503,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                         keyboardType: TextInputType.number,
                         style: const TextStyle(color: Colors.white),
                         textAlign: TextAlign.center,
+                        enabled: !isLoading,
                         decoration: InputDecoration(
                           hintText: '=',
                           hintStyle: const TextStyle(color: Color(0xFF8A8A9E)),
@@ -562,13 +526,12 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
           ),
           const SizedBox(height: 24),
 
-          // Кнопка входа
           NeoButton(
-            onPressed: _isLoading ? null : _handleLogin,
+            onPressed: isLoading ? null : _handleLogin,
             variant: NeoButtonVariant.primary,
             size: NeoButtonSize.lg,
             width: double.infinity,
-            child: _isLoading
+            child: isLoading
                 ? Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -597,7 +560,6 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
           ),
           const SizedBox(height: 16),
 
-          // Divider
           Row(
             children: [
               Expanded(child: Container(height: 1, color: Colors.white.withOpacity(0.1))),
@@ -613,9 +575,8 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
           ),
           const SizedBox(height: 16),
 
-          // Google Login
           GestureDetector(
-            onTap: _handleSocialLogin,
+            onTap: isLoading ? null : _handleSocialLogin,
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 14),
@@ -646,9 +607,8 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
           ),
           const SizedBox(height: 16),
 
-          // Demo Button
           GestureDetector(
-            onTap: () => Navigator.pushNamed(context, AppRouter.demo),
+            onTap: isLoading ? null : () => Navigator.pushNamed(context, AppRouter.demo),
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 14),
@@ -673,13 +633,12 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
           ),
           const SizedBox(height: 24),
 
-          // Register link
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const Text('Нет аккаунта? ', style: TextStyle(color: Color(0xFFB0B0C0), fontSize: 14)),
               TextButton(
-                onPressed: () => Navigator.pushReplacementNamed(context, AppRouter.register),
+                onPressed: isLoading ? null : () => Navigator.pushReplacementNamed(context, AppRouter.register),
                 child: const Text(
                   'Зарегистрироваться',
                   style: TextStyle(color: Color(0xFF00F0FF), fontSize: 14, fontWeight: FontWeight.w500),
@@ -711,17 +670,13 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                     TextSpan(
                       text: 'Условиями использования',
                       style: const TextStyle(color: Color(0xFF00F0FF)),
-                      recognizer: TapGestureRecognizer()..onTap = () {
-                        // TODO: Open terms
-                      },
+                      recognizer: TapGestureRecognizer()..onTap = () {},
                     ),
                     const TextSpan(text: ' и '),
                     TextSpan(
                       text: 'Политикой конфиденциальности',
                       style: const TextStyle(color: Color(0xFF00F0FF)),
-                      recognizer: TapGestureRecognizer()..onTap = () {
-                        // TODO: Open privacy policy
-                      },
+                      recognizer: TapGestureRecognizer()..onTap = () {},
                     ),
                   ],
                 ),

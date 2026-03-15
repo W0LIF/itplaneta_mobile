@@ -22,3 +22,5 @@ services:
     environment:
       - PARSER_CITY=samara
     restart: unless-stopped
+
+

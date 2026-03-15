@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
 import 'dart:ui' show ImageFilter;
+import 'package:provider/provider.dart';  // ✅ Добавить импорт
 import '../components/glass_card.dart';
 import '../components/neo_button.dart';
 import '../components/bottom_nav.dart';
 import '../router.dart';
 import '../theme/app_colors.dart';
+import '../providers/auth_provider.dart';  // ✅ Добавить импорт
 
 class Profile extends StatefulWidget {
   const Profile({super.key});
@@ -18,38 +20,38 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
   String selectedCity = 'Самара';
   final List<String> cities = ['Москва', 'Санкт-Петербург', 'Самара'];
 
-  late final List<Map<String, dynamic>> stats = [
+  late final List<Map<String, dynamic>> _statItems = [
     {
       'label': 'Запросов',
-      'value': 342,
+      'key': 'query_count',
       'icon': Icons.calendar_today,
       'color': (bool isDark) => isDark ? const Color(0xFF00F0FF) : const Color(0xFF0088DD)
     },
     {
-      'label': 'Сохранено',
-      'value': 15,
+      'label': 'Дней подряд',
+      'key': 'streak_days',
+      'icon': Icons.emoji_events,
+      'color': (bool isDark) => isDark ? const Color(0xFFFF1A6B) : const Color(0xFFDD1155)
+    },
+    {
+      'label': 'Достижений',
+      'key': 'achievements_count',
       'icon': Icons.star,
       'color': (bool isDark) => isDark ? const Color(0xFFAA00FF) : const Color(0xFF8800DD)
     },
     {
-      'label': 'Задач решено',
-      'value': 28,
+      'label': 'Задач',
+      'key': 'tasks_completed',
       'icon': Icons.check,
       'color': (bool isDark) => const Color(0xFF00E676)
-    },
-    {
-      'label': 'Дней подряд',
-      'value': 7,
-      'icon': Icons.emoji_events,
-      'color': (bool isDark) => isDark ? const Color(0xFFFF1A6B) : const Color(0xFFDD1155)
     },
   ];
 
   final List<Map<String, dynamic>> achievements = [
-    {'title': 'Новичок', 'description': 'Первый запрос', 'unlocked': true},
-    {'title': 'Горожанин', 'description': '100 запросов', 'unlocked': true},
-    {'title': 'Эксперт', 'description': '500 запросов', 'unlocked': false},
-    {'title': 'Помощник', 'description': 'Помог 10 друзьям', 'unlocked': true},
+    {'title': 'Новичок', 'description': 'Первый запрос', 'icon': Icons.emoji_events, 'requirement': 1},
+    {'title': 'Горожанин', 'description': '100 запросов', 'icon': Icons.location_city, 'requirement': 100},
+    {'title': 'Эксперт', 'description': '500 запросов', 'icon': Icons.school, 'requirement': 500},
+    {'title': 'Помощник', 'description': 'Помог 10 друзьям', 'icon': Icons.people, 'requirement': 10},
   ];
 
   late final AnimationController _bgAnimation1;
@@ -97,8 +99,12 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
     Navigator.pushNamed(context, AppRouter.settings);
   }
 
-  void _logout() {
-    Navigator.pushReplacementNamed(context, AppRouter.login);
+  void _logout() async {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    await authProvider.logout();
+    if (mounted) {
+      Navigator.pushReplacementNamed(context, AppRouter.login);
+    }
   }
 
   void _showLogoutDialog() {
@@ -151,24 +157,44 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
     );
   }
 
-  // Новая функция для аватара с фиксированными пропорциями
-  Widget _buildAvatar(bool isDark) {
+  Widget _buildAvatar(bool isDark, String? avatarUrl, String? name) {
     return AspectRatio(
-      aspectRatio: 1 / 1, // Квадрат
+      aspectRatio: 1 / 1,
       child: Container(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: LinearGradient(
+          gradient: avatarUrl == null
+              ? LinearGradient(
             colors: isDark
                 ? [AppColors.electricCyan, AppColors.vibrantPurple]
                 : [const Color(0xFF0088DD), const Color(0xFF8800DD)],
-          ),
+          )
+              : null,
         ),
-        child: const Center(
-          child: Icon(
-            Icons.person,
-            color: Colors.white,
-            size: 48,
+        child: avatarUrl != null
+            ? ClipOval(
+          child: Image.network(
+            avatarUrl,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) {
+              return Center(
+                child: Icon(
+                  Icons.person,
+                  color: Colors.white,
+                  size: 48,
+                ),
+              );
+            },
+          ),
+        )
+            : Center(
+          child: Text(
+            name?.isNotEmpty == true ? name![0].toUpperCase() : '?',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 36,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
       ),
@@ -178,15 +204,23 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final authProvider = Provider.of<AuthProvider>(context);
+    final user = authProvider.user;
+    final stats = authProvider.stats;
+
+    // Если пользователь не загружен, показываем загрузку
+    if (user == null) {
+      return Scaffold(
+        backgroundColor: isDark ? AppColors.cosmicBlack : const Color(0xFFF5F5F7),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.cosmicBlack : const Color(0xFFF5F5F7),
       body: Stack(
         children: [
-          // Animated background
           _buildAnimatedBackground(isDark),
-
-          // Main content
           SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -195,13 +229,13 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
                   const SizedBox(height: 8),
                   _buildHeader(isDark),
                   const SizedBox(height: 24),
-                  _buildProfileCard(isDark),
+                  _buildProfileCard(isDark, user),
                   const SizedBox(height: 24),
-                  _buildStatsGrid(isDark),
+                  _buildStatsGrid(isDark, stats),
                   const SizedBox(height: 24),
-                  _buildActivityProgress(isDark),
+                  _buildActivityProgress(isDark, stats),
                   const SizedBox(height: 24),
-                  _buildAchievements(isDark),
+                  _buildAchievements(isDark, stats),
                   const SizedBox(height: 24),
                   _buildLogoutButton(isDark),
                   const SizedBox(height: 16),
@@ -211,8 +245,6 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
               ),
             ),
           ),
-
-          // Bottom Navigation
           const Positioned(
             left: 0,
             right: 0,
@@ -337,19 +369,18 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildProfileCard(bool isDark) {
+  Widget _buildProfileCard(bool isDark, user) {
     return GlassCard(
       padding: const EdgeInsets.all(24),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Avatar с фиксированными пропорциями
           SizedBox(
             width: 96,
             height: 96,
             child: Stack(
               children: [
-                _buildAvatar(isDark),
+                _buildAvatar(isDark, user.avatarUrl, user.name),
                 Positioned(
                   bottom: 0,
                   right: 0,
@@ -357,7 +388,7 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
                     cursor: SystemMouseCursors.click,
                     child: GestureDetector(
                       onTap: () {
-                        // Camera logic
+                        // TODO: реализовать загрузку фото
                       },
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
@@ -390,13 +421,12 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
           ),
           const SizedBox(width: 24),
 
-          // User info
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Александр Петров',
+                  user.name ?? 'Пользователь',
                   style: TextStyle(
                     color: isDark ? Colors.white : AppColors.cosmicBlack,
                     fontSize: 20,
@@ -405,15 +435,24 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'alex.petrov@mail.ru',
+                  user.email,
                   style: TextStyle(
                     color: isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E),
                     fontSize: 14,
                   ),
                 ),
+                if (user.phone != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    user.phone!,
+                    style: TextStyle(
+                      color: isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E),
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
 
-                // City selector
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   decoration: BoxDecoration(
@@ -463,7 +502,6 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
                 ),
                 const SizedBox(height: 12),
 
-                // Last activity
                 Row(
                   children: [
                     Icon(
@@ -473,7 +511,7 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      'Активность: Сегодня в 14:32',
+                      'На платформе с ${_formatDate(user.createdAt)}',
                       style: TextStyle(
                         color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
                         fontSize: 12,
@@ -489,7 +527,11 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildStatsGrid(bool isDark) {
+  String _formatDate(DateTime date) {
+    return '${date.day}.${date.month}.${date.year}';
+  }
+
+  Widget _buildStatsGrid(bool isDark, Map<String, dynamic> stats) {
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -499,18 +541,20 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
         mainAxisSpacing: 12,
         childAspectRatio: 0.9,
       ),
-      itemCount: stats.length,
+      itemCount: _statItems.length,
       itemBuilder: (context, index) {
-        final stat = stats[index];
+        final stat = _statItems[index];
+        final value = stats[stat['key']] ?? 0;
+
         return TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: 1),
           duration: Duration(milliseconds: 500 + (index * 100)),
           curve: Curves.easeOut,
-          builder: (context, value, child) {
+          builder: (context, animValue, child) {
             return Opacity(
-              opacity: value,
+              opacity: animValue,
               child: Transform.translate(
-                offset: Offset(0, 20 * (1 - value)),
+                offset: Offset(0, 20 * (1 - animValue)),
                 child: child,
               ),
             );
@@ -535,7 +579,7 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          '${stat['value']}',
+                          '$value',
                           style: TextStyle(
                             color: isDark ? Colors.white : AppColors.cosmicBlack,
                             fontSize: 20,
@@ -563,7 +607,12 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildActivityProgress(bool isDark) {
+  Widget _buildActivityProgress(bool isDark, Map<String, dynamic> stats) {
+    final queryCount = stats['query_count'] ?? 0;
+    final nextLevel = 500; // Цель для уровня "Эксперт"
+    final progress = queryCount / nextLevel;
+    final remaining = nextLevel - queryCount;
+
     return GlassCard(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -587,7 +636,7 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
               ),
               const Spacer(),
               Text(
-                '342 / 500',
+                '$queryCount / $nextLevel',
                 style: TextStyle(
                   color: isDark ? AppColors.electricCyan : const Color(0xFF0088DD),
                   fontSize: 14,
@@ -609,7 +658,7 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
                 animation: _progressAnimation,
                 builder: (context, child) {
                   return FractionallySizedBox(
-                    widthFactor: 0.68 * _progressAnimation.value,
+                    widthFactor: progress * _progressAnimation.value,
                     child: Container(
                       height: 8,
                       decoration: BoxDecoration(
@@ -628,7 +677,9 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
           ),
           const SizedBox(height: 12),
           Text(
-            'Еще 158 запросов до уровня «Эксперт» 🎯',
+            remaining > 0
+                ? 'Еще $remaining запросов до уровня «Эксперт» 🎯'
+                : 'Поздравляем! Вы достигли уровня «Эксперт»! 🏆',
             style: TextStyle(
               color: isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E),
               fontSize: 14,
@@ -639,7 +690,9 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildAchievements(bool isDark) {
+  Widget _buildAchievements(bool isDark, Map<String, dynamic> stats) {
+    final queryCount = stats['query_count'] ?? 0;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -664,8 +717,8 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
           itemCount: achievements.length,
           itemBuilder: (context, index) {
             final achievement = achievements[index];
-            final isUnlocked = achievement['unlocked'] as bool;
-            final controllerIndex = stats.length + index;
+            final isUnlocked = queryCount >= achievement['requirement'];
+            final controllerIndex = _statItems.length + index;
 
             return TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: 1),
@@ -716,7 +769,7 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
                               ),
                               child: Center(
                                 child: Icon(
-                                  Icons.emoji_events,
+                                  achievement['icon'],
                                   color: isUnlocked
                                       ? Colors.white
                                       : (isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E)),
@@ -743,6 +796,24 @@ class _ProfileState extends State<Profile> with TickerProviderStateMixin {
                                 fontSize: 11,
                               ),
                             ),
+                            if (!isUnlocked) ...[
+                              const SizedBox(height: 8),
+                              LinearProgressIndicator(
+                                value: queryCount / achievement['requirement'],
+                                backgroundColor: isDark ? const Color(0xFF1A1A2E) : Colors.grey.shade200,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  isDark ? AppColors.electricCyan : const Color(0xFF0088DD),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '$queryCount / ${achievement['requirement']}',
+                                style: TextStyle(
+                                  color: isDark ? const Color(0xFF8A8A9E) : const Color(0xFF5A5A6E),
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),

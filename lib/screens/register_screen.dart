@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';  // ✅ Добавить импорт
 import '../components/glass_card.dart';
 import '../components/neo_button.dart';
 import '../router.dart';
 import 'dart:ui' show ImageFilter;
-import '../components/alert.dart';  // 👈 Импорт Alert
+import '../components/alert.dart';
+import '../providers/auth_provider.dart';  // ✅ Добавить импорт
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -23,10 +25,7 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
 
   bool _showPassword = false;
   bool _showConfirmPassword = false;
-  bool _isLoading = false;
   bool _agreedToTerms = false;
-  String? _errorMessage;      // 👈 Для ошибок
-  String? _successMessage;    // 👈 Для успеха
 
   late final AnimationController _bgAnimation1;
   late final AnimationController _bgAnimation2;
@@ -65,23 +64,16 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
     super.dispose();
   }
 
-  void _handleRegister() {
-    setState(() {
-      _errorMessage = null;
-      _successMessage = null;
-    });
-
+  // ✅ ИСПРАВЛЕНО: используем AuthProvider
+  void _handleRegister() async {
+    // Валидация
     if (!_agreedToTerms) {
-      setState(() {
-        _errorMessage = 'Пожалуйста, согласитесь с условиями использования';
-      });
+      _showError('Пожалуйста, согласитесь с условиями использования');
       return;
     }
 
     if (_passwordController.text != _confirmPasswordController.text) {
-      setState(() {
-        _errorMessage = 'Пароли не совпадают';
-      });
+      _showError('Пароли не совпадают');
       return;
     }
 
@@ -89,69 +81,66 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
       return;
     }
 
-    setState(() {
-      _isLoading = true;
-    });
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
 
-    // Simulate API call
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-          _successMessage = 'Регистрация успешна! Теперь вы можете войти';
-        });
+    final success = await authProvider.register(
+      email: _emailController.text,
+      password: _passwordController.text,
+      name: _nameController.text.isNotEmpty ? _nameController.text : null,
+      phone: _phoneController.text.isNotEmpty ? _phoneController.text : null,
+    );
 
-        // Переход на экран входа через 2 секунды
-        Future.delayed(const Duration(seconds: 2), () {
-          if (mounted) {
-            Navigator.pushReplacementNamed(context, AppRouter.login);
-          }
-        });
-      }
-    });
+    if (success && mounted) {
+      _showSuccess('Регистрация успешна!');
+      Future.delayed(const Duration(seconds: 2), () {
+        if (mounted) {
+          Navigator.pushReplacementNamed(context, AppRouter.hub);
+        }
+      });
+    } else if (mounted) {
+      _showError(authProvider.error ?? 'Ошибка регистрации');
+    }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _showSuccess(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.green,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   void _handleSocialRegister(String provider) {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-      _successMessage = null;
-    });
-
-    Future.delayed(const Duration(seconds: 1), () {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-          _successMessage = 'Вход через $provider выполнен успешно!';
-        });
-
-        Future.delayed(const Duration(seconds: 2), () {
-          if (mounted) {
-            Navigator.pushReplacementNamed(context, AppRouter.onboarding);
-          }
-        });
-      }
-    });
+    _showError('Вход через $provider временно недоступен');
   }
 
   @override
   Widget build(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context);
+
     return Scaffold(
       backgroundColor: const Color(0xFF0C0C1C),
       body: Stack(
         children: [
-          // Animated background
           _buildAnimatedBackground(),
-
-          // Floating particles
           ..._buildParticles(),
-
-          // Content
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24.0),
-                child: _buildContent(),
+                child: _buildContent(authProvider),
               ),
             ),
           ),
@@ -213,8 +202,6 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
             );
           },
         ),
-
-        // Grid pattern
         Positioned.fill(
           child: CustomPaint(
             painter: GridPatternPainter(),
@@ -254,35 +241,23 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
     });
   }
 
-  Widget _buildContent() {
+  Widget _buildContent(AuthProvider authProvider) {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        // Logo & Title
         _buildLogoAndTitle(),
         const SizedBox(height: 24),
 
-        // 👈 Alert messages
-        if (_errorMessage != null) ...[
+        if (authProvider.error != null) ...[
           Alert.error(
             title: 'Ошибка регистрации',
-            description: _errorMessage,
-            onClose: () => setState(() => _errorMessage = null),
+            description: authProvider.error!,
+            onClose: () => authProvider.clearError(),
           ),
           const SizedBox(height: 16),
         ],
 
-        if (_successMessage != null) ...[
-          Alert.success(
-            title: 'Успешно!',
-            description: _successMessage,
-            onClose: () => setState(() => _successMessage = null),
-          ),
-          const SizedBox(height: 16),
-        ],
-
-        // Register Form
-        _buildRegisterForm(),
+        _buildRegisterForm(authProvider.isLoading),
       ],
     );
   }
@@ -292,7 +267,6 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
       children: [
         Stack(
           children: [
-            // Logo with rotation
             RotationTransition(
               turns: _logoAnimationController,
               child: Container(
@@ -315,8 +289,6 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
                 ),
               ),
             ),
-
-            // Glow effect
             Positioned.fill(
               child: TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0.5, end: 1.0),
@@ -368,33 +340,30 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
     );
   }
 
-  Widget _buildRegisterForm() {
+  Widget _buildRegisterForm(bool isLoading) {
     return GlassCard(
       padding: const EdgeInsets.all(32),
       child: Form(
         key: _formKey,
         child: Column(
           children: [
-            // Name Input
             _buildInputField(
               label: 'Имя',
               icon: Icons.person_outline,
               controller: _nameController,
+              enabled: !isLoading,
               validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Введите имя';
-                }
-                return null;
+                return null; // Имя необязательное
               },
             ),
             const SizedBox(height: 16),
 
-            // Email Input
             _buildInputField(
               label: 'Email',
               icon: Icons.email_outlined,
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
+              enabled: !isLoading,
               validator: (value) {
                 if (value == null || value.isEmpty) {
                   return 'Введите email';
@@ -407,34 +376,31 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
             ),
             const SizedBox(height: 16),
 
-            // Phone Input
             _buildInputField(
               label: 'Телефон',
               icon: Icons.phone_outlined,
               controller: _phoneController,
               keyboardType: TextInputType.phone,
+              enabled: !isLoading,
               validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Введите телефон';
-                }
-                return null;
+                return null; // Телефон необязательный
               },
             ),
             const SizedBox(height: 16),
 
-            // Password Input
             _buildInputField(
               label: 'Пароль',
               icon: Icons.lock_outline,
               controller: _passwordController,
               obscureText: !_showPassword,
+              enabled: !isLoading,
               suffixIcon: IconButton(
                 icon: Icon(
                   _showPassword ? Icons.visibility_off : Icons.visibility,
                   color: const Color(0xFF8A8A9E),
                   size: 20,
                 ),
-                onPressed: () {
+                onPressed: isLoading ? null : () {
                   setState(() {
                     _showPassword = !_showPassword;
                   });
@@ -452,19 +418,19 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
             ),
             const SizedBox(height: 16),
 
-            // Confirm Password Input
             _buildInputField(
               label: 'Подтверждение пароля',
               icon: Icons.lock_outline,
               controller: _confirmPasswordController,
               obscureText: !_showConfirmPassword,
+              enabled: !isLoading,
               suffixIcon: IconButton(
                 icon: Icon(
                   _showConfirmPassword ? Icons.visibility_off : Icons.visibility,
                   color: const Color(0xFF8A8A9E),
                   size: 20,
                 ),
-                onPressed: () {
+                onPressed: isLoading ? null : () {
                   setState(() {
                     _showConfirmPassword = !_showConfirmPassword;
                   });
@@ -479,24 +445,19 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
             ),
             const SizedBox(height: 24),
 
-            // Terms Checkbox
-            _buildTermsCheckbox(),
+            _buildTermsCheckbox(isLoading),
             const SizedBox(height: 24),
 
-            // Register Button
-            _buildRegisterButton(),
+            _buildRegisterButton(isLoading),
             const SizedBox(height: 24),
 
-            // Divider
             _buildDivider(),
             const SizedBox(height: 24),
 
-            // Social Register
-            _buildSocialButtons(),
+            _buildSocialButtons(isLoading),
             const SizedBox(height: 16),
 
-            // Login Link
-            _buildLoginLink(),
+            _buildLoginLink(isLoading),
           ],
         ),
       ),
@@ -510,6 +471,7 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
     TextInputType? keyboardType,
     bool obscureText = false,
     Widget? suffixIcon,
+    bool enabled = true,
     String? Function(String?)? validator,
   }) {
     return Column(
@@ -534,6 +496,7 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
             keyboardType: keyboardType,
             obscureText: obscureText,
             style: const TextStyle(color: Colors.white),
+            enabled: enabled,
             validator: validator,
             decoration: InputDecoration(
               prefixIcon: Icon(icon, color: const Color(0xFF8A8A9E), size: 20),
@@ -547,12 +510,12 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
     );
   }
 
-  Widget _buildTermsCheckbox() {
+  Widget _buildTermsCheckbox(bool isLoading) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         GestureDetector(
-          onTap: () {
+          onTap: isLoading ? null : () {
             setState(() {
               _agreedToTerms = !_agreedToTerms;
             });
@@ -619,13 +582,13 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
     );
   }
 
-  Widget _buildRegisterButton() {
+  Widget _buildRegisterButton(bool isLoading) {
     return NeoButton(
-      onPressed: _isLoading ? null : _handleRegister,
+      onPressed: isLoading ? null : _handleRegister,
       variant: NeoButtonVariant.primary,
       size: NeoButtonSize.lg,
       width: double.infinity,
-      child: _isLoading
+      child: isLoading
           ? Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -683,14 +646,14 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
     );
   }
 
-  Widget _buildSocialButtons() {
+  Widget _buildSocialButtons(bool isLoading) {
     return Row(
       children: [
         Expanded(
           child: _buildSocialButton(
             icon: Icons.g_mobiledata,
             label: 'Google',
-            onTap: () => _handleSocialRegister('google'),
+            onTap: isLoading ? null : () => _handleSocialRegister('google'),
           ),
         ),
         const SizedBox(width: 12),
@@ -698,7 +661,7 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
           child: _buildSocialButton(
             icon: Icons.apple,
             label: 'Apple',
-            onTap: () => _handleSocialRegister('apple'),
+            onTap: isLoading ? null : () => _handleSocialRegister('apple'),
           ),
         ),
       ],
@@ -708,7 +671,7 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
   Widget _buildSocialButton({
     required IconData icon,
     required String label,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
   }) {
     return GestureDetector(
       onTap: onTap,
@@ -737,7 +700,7 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
     );
   }
 
-  Widget _buildLoginLink() {
+  Widget _buildLoginLink(bool isLoading) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -749,7 +712,7 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
           ),
         ),
         GestureDetector(
-          onTap: () {
+          onTap: isLoading ? null : () {
             Navigator.pushReplacementNamed(context, AppRouter.login);
           },
           child: const Text(
@@ -776,12 +739,10 @@ class GridPatternPainter extends CustomPainter {
 
     const spacing = 60.0;
 
-    // Draw vertical lines
     for (double x = 0; x < size.width; x += spacing) {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
     }
 
-    // Draw horizontal lines
     for (double y = 0; y < size.height; y += spacing) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
     }
