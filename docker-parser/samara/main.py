@@ -16,8 +16,6 @@ def root():
 @app.post("/parse")
 def start_parsing(background_tasks: BackgroundTasks):
     """Запуск многопоточного парсинга Самары в фоне"""
-    # Мы передаем функцию в background_tasks, чтобы API сразу ответило 'OK',
-    # а парсер продолжил работать сам по себе
     background_tasks.add_task(run_samara_parser, "samara")
     return {"status": "started", "info": "Парсинг Самары запущен в фоновом режиме"}
 
