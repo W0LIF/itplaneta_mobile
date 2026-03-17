@@ -1,26 +1,44 @@
+version: '3.8'
+
 services:
   # Сервис для Питера
-  parser-piter:
-    build: ./piter  # Docker идет в папку piter и собирает там образ
-    container_name: piter
+  piter-search:
+    build: 
+      context: ./piter
+      dockerfile: Dockerfile 
+    container_name: piter-search-container
     ports:
-      - "8000:8000" # FastAPI Питера будет на http://localhost:8000
+      - "8000:8000"
     volumes:
-      - ./data/piter:/app/backend/data/piter # Маппим папку данных
+      - ./data/piter:/app/data/piter
     environment:
       - PARSER_CITY=piter
-    restart: unless-stopped
+    restart: always
 
   # Сервис для Самары
-  parser-samara:
-    build: ./samara # Docker идет в папку samara и собирает там образ
-    container_name: samara
+  samara-search:
+    build: 
+      context: ./samara
+      dockerfile: Dockerfile 
+    container_name: samara-search-container
     ports:
-      - "8001:8000" # FastAPI Самары будет на http://localhost:8001
+      - "8001:8000" 
     volumes:
-      - ./data/samara:/app/backend/data/samara
+      - ./data/samara:/app/data/samara
     environment:
       - PARSER_CITY=samara
-    restart: unless-stopped
+    restart: always
 
-
+  # Сервис для Москвы
+  moscow-search:
+    build: 
+      context: ./moscow
+      dockerfile: Dockerfile
+    container_name: moscow-search-container
+    ports:
+      - "8002:8000" 
+    volumes:
+      - ./data/moscow:/app/data/moscow
+    environment:
+      - PARSER_CITY=moscow
+    restart: always

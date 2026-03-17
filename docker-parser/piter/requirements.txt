@@ -1,8 +1,4 @@
-langchain==0.1.0
-langchain-community==0.0.12
-sentence-transformers==2.2.2
-faiss-cpu==1.7.4
 requests==2.31.0
 beautifulsoup4==4.12.2
-fastapi==0.109.0
+fastapi==0.110.0
 uvicorn==0.27.0
