@@ -5,8 +5,8 @@ import '../utils/storage.dart';
 
 class AchievementService {
   final ApiClient _apiClient = ApiClient();
+  // Убираем baseUrl
 
-  // 1. ПОЛУЧЕНИЕ ВСЕХ ДОСТИЖЕНИЙ
   Future<List<Achievement>> getAchievements() async {
     try {
       final response = await _apiClient.get('/user/achievements');
@@ -16,7 +16,6 @@ class AchievementService {
           .map((json) => Achievement.fromJson(json))
           .toList();
     } catch (e) {
-
       return await Storage.getAchievements() ?? [];
     }
   }
@@ -37,7 +36,6 @@ class AchievementService {
 
       return stats;
     } catch (e) {
-
       final cachedStats = await Storage.getStats();
       if (cachedStats != null) {
         return {
@@ -97,12 +95,10 @@ class AchievementService {
         'timestamp': DateTime.parse(item['created_at']),
       }).toList();
 
-
       await Storage.saveHistory(history);
 
       return history;
     } catch (e) {
-
       return await Storage.getHistory();
     }
   }

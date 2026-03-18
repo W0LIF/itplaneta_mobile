@@ -2,11 +2,12 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'api_client.dart';
 import '../models/user.dart';
+import '../utils/storage.dart';
 
 class AuthService {
+  // Используем ApiClient для всех запросов
   final ApiClient _apiClient = ApiClient();
 
-  // 1. РЕГИСТРАЦИЯ
   Future<Map<String, dynamic>> register({
     required String email,
     required String password,
@@ -14,6 +15,7 @@ class AuthService {
     String? phone,
   }) async {
     try {
+      // Используем http напрямую для регистрации (без токена)
       final response = await http.post(
         Uri.parse('${ApiClient.baseUrl}/auth/register'),
         headers: {'Content-Type': 'application/json'},
@@ -23,9 +25,9 @@ class AuthService {
           'name': name,
           'phone': phone,
         }),
-      );
+      ).timeout(const Duration(seconds: 10));
 
-      if (response.statusCode == 201) {
+      if (response.statusCode == 201 || response.statusCode == 200) {
         final data = jsonDecode(response.body);
         await _apiClient.setToken(data['token']);
         return data;
@@ -37,7 +39,6 @@ class AuthService {
     }
   }
 
-  // 2. АВТОРИЗАЦИЯ (ВХОД)
   Future<Map<String, dynamic>> login(String email, String password) async {
     try {
       final response = await http.post(
@@ -47,7 +48,7 @@ class AuthService {
           'email': email,
           'password': password,
         }),
-      );
+      ).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
@@ -61,14 +62,13 @@ class AuthService {
     }
   }
 
-  // 3. ЗАБЫЛ ПАРОЛЬ - ЗАПРОС КОДА
   Future<void> forgotPassword(String email) async {
     try {
       final response = await http.post(
         Uri.parse('${ApiClient.baseUrl}/auth/forgot-password'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'email': email}),
-      );
+      ).timeout(const Duration(seconds: 10));
 
       if (response.statusCode != 200) {
         throw Exception('Ошибка отправки кода');
@@ -78,7 +78,6 @@ class AuthService {
     }
   }
 
-  // 4. СБРОС ПАРОЛЯ (ПОДТВЕРЖДЕНИЕ КОДА)
   Future<void> resetPassword({
     required String email,
     required String code,
@@ -93,7 +92,7 @@ class AuthService {
           'code': code,
           'new_password': newPassword,
         }),
-      );
+      ).timeout(const Duration(seconds: 10));
 
       if (response.statusCode != 200) {
         throw Exception('Неверный код или ошибка сброса');
@@ -103,7 +102,6 @@ class AuthService {
     }
   }
 
-  // 5. ВЫХОД
   Future<void> logout() async {
     try {
       await _apiClient.post('/auth/logout');
@@ -114,13 +112,12 @@ class AuthService {
     }
   }
 
-  // 6. ПРОВЕРКА ТОКЕНА ПРИ ЗАПУСКЕ
   Future<User?> validateToken() async {
     try {
       await _apiClient.loadToken();
       final response = await _apiClient.get('/auth/validate');
       final data = jsonDecode(response.body);
-      return User.fromJson(data['user']);
+      return User.fromJson(data);
     } catch (e) {
       return null;
     }

@@ -7,27 +7,24 @@ import '../utils/storage.dart';
 
 class UserService {
   final ApiClient _apiClient = ApiClient();
+  // Убираем baseUrl, используем только _apiClient
 
-  // 1. ЗАГРУЗКА ДАННЫХ ПОЛЬЗОВАТЕЛЯ
   Future<User> fetchUserData() async {
     try {
       final response = await _apiClient.get('/user/profile');
       final data = jsonDecode(response.body);
       final user = User.fromJson(data['user']);
 
-      // Сохраняем в кэш
       await Storage.saveUser(user);
 
       return user;
     } catch (e) {
-      // При ошибке пробуем загрузить из кэша
       final cached = await Storage.getUser();
       if (cached != null) return cached;
       throw Exception('Не удалось загрузить данные пользователя');
     }
   }
 
-  // 2. ОБНОВЛЕНИЕ ДАННЫХ ПОЛЬЗОВАТЕЛЯ
   Future<User> updateProfile({
     String? name,
     String? phone,
@@ -44,7 +41,6 @@ class UserService {
       final data = jsonDecode(response.body);
       final updatedUser = User.fromJson(data['user']);
 
-      // Обновляем кэш
       await Storage.saveUser(updatedUser);
 
       return updatedUser;
@@ -53,7 +49,6 @@ class UserService {
     }
   }
 
-  // 3. ЗАГРУЗКА АВАТАРА
   Future<String> uploadAvatar(File imageFile) async {
     try {
       var stream = http.ByteStream(imageFile.openRead());
@@ -66,11 +61,15 @@ class UserService {
         filename: imageFile.path.split('/').last,
       );
 
-      final response = await _apiClient.postMultipart(
-        '/user/avatar',
-        fields: {},
-        files: [multipartFile],
+      var request = http.MultipartRequest(
+        'POST',
+        Uri.parse('${ApiClient.baseUrl}/user/avatar'), // используем static baseUrl
       );
+
+      request.headers.addAll(await _apiClient.headers); // ✅ используем геттер
+      request.files.add(multipartFile);
+
+      final response = await request.send();
 
       if (response.statusCode == 200) {
         final responseBody = await response.stream.bytesToString();
@@ -84,12 +83,10 @@ class UserService {
     }
   }
 
-  // 4. УДАЛЕНИЕ АВАТАРА
   Future<void> deleteAvatar() async {
     try {
       await _apiClient.delete('/user/avatar');
 
-      // Обновляем кэш (удаляем ссылку на аватар)
       final currentUser = await Storage.getUser();
       if (currentUser != null) {
         final updated = currentUser.copyWith(avatarUrl: null);
@@ -100,7 +97,6 @@ class UserService {
     }
   }
 
-  // 5. ИЗМЕНЕНИЕ ПАРОЛЯ
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,

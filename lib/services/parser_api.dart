@@ -1,29 +1,17 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'dart:io';
+import 'api_client.dart';
 
 class ParserAPI {
-  // Базовый URL в зависимости от платформы
-  static String get baseUrl {
-    if (Platform.isAndroid) {
-      // Для Android эмулятора
-      return 'http://10.0.2.2:8001';
-    } else if (Platform.isIOS) {
-      // Для iOS эмулятора
-      return 'http://127.0.0.1:8001';
-    } else {
-      // Для реальных устройств - нужно узнать IP компьютера
-      // return 'http://192.168.1.100:8001';
-      return 'http://localhost:8001';
-    }
-  }
+  // Используем тот же baseUrl что и в ApiClient
+  static String get baseUrl => ApiClient.baseUrl;
 
   final Map<String, String> _headers = {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
   };
 
-  // Универсальный метод для запросов
   Future<dynamic> _request(String endpoint, {Map<String, String>? headers}) async {
     final url = Uri.parse('$baseUrl$endpoint');
 
@@ -44,7 +32,6 @@ class ParserAPI {
     }
   }
 
-  // 1. Проверка статуса
   Future<Map<String, dynamic>> checkStatus() async {
     try {
       return await _request('/');
@@ -53,7 +40,6 @@ class ParserAPI {
     }
   }
 
-  // 2. Получить список файлов
   Future<List<String>> getAvailableFiles() async {
     try {
       final data = await _request('/check-data');
@@ -64,7 +50,6 @@ class ParserAPI {
     }
   }
 
-  // 3. Получить категории
   Future<List<Map<String, dynamic>>> getCategories({String city = 'piter'}) async {
     try {
       final data = await _request('/categories?city=$city');
@@ -75,7 +60,6 @@ class ParserAPI {
     }
   }
 
-  // 4. Получить данные из файла
   Future<List<dynamic>> getDataFromFile(String filename, {String city = 'piter'}) async {
     try {
       return await _request('/data/$city/$filename');
@@ -85,7 +69,6 @@ class ParserAPI {
     }
   }
 
-  // 5. Поиск
   Future<List<dynamic>> search(String query, {int limit = 50}) async {
     try {
       final encodedQuery = Uri.encodeComponent(query);
@@ -97,7 +80,6 @@ class ParserAPI {
     }
   }
 
-  // 6. Детальная информация
   Future<Map<String, dynamic>?> getDetail(String url) async {
     try {
       final encodedUrl = Uri.encodeComponent(url);
@@ -108,7 +90,6 @@ class ParserAPI {
     }
   }
 
-  // 7. Получить все данные
   Future<List<Map<String, dynamic>>> getAllData() async {
     try {
       final files = await getAvailableFiles();
@@ -130,5 +111,4 @@ class ParserAPI {
   }
 }
 
-// Создаем синглтон
 final parserAPI = ParserAPI();
