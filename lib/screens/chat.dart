@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';  // ✅ Добавить импорт
+import 'package:provider/provider.dart';
 import '../models/message.dart';
 import '../components/message_bubble.dart';
 import '../components/bottom_nav.dart';
@@ -7,8 +7,8 @@ import '../theme/app_colors.dart';
 import '../router.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
-import '../providers/auth_provider.dart';  // ✅ Добавить импорт
-import '../services/achievement_service.dart';  // ✅ Добавить импорт
+import '../providers/auth_provider.dart';
+import '../services/achievement_service.dart';
 
 class Chat extends StatefulWidget {
   const Chat({super.key});

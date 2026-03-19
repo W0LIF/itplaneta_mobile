@@ -3,7 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiClient {
-  // 🌐 ОНЛАЙН СЕРВЕР
+
   static const String baseUrl = 'https://backendsql-production.up.railway.app';
 
   // Локальные адреса (закомментированы)
@@ -16,7 +16,7 @@ class ApiClient {
 
   String? _token;
 
-  // ✅ Добавляем публичный геттер для headers
+
   Future<Map<String, String>> get headers async {
     await _ensureToken();
     return {

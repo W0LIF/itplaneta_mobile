@@ -39,7 +39,7 @@ class _WorkScreenState extends State<WorkScreen> with TickerProviderStateMixin {
       rating: 4.8,
       applicants: 12,
       postedDate: 'Сегодня',
-      logoUrl: 'https://images.unsplash.com/photo-1549923746-c502d488b3ea?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80', // Технологичная компания
+      logoUrl: 'https://images.unsplash.com/photo-1549923746-c502d488b3ea?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80',
     ),
     Job(
       id: '2',
@@ -54,7 +54,7 @@ class _WorkScreenState extends State<WorkScreen> with TickerProviderStateMixin {
       rating: 4.5,
       applicants: 28,
       postedDate: 'Вчера',
-      logoUrl: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80', // Бизнес центр
+      logoUrl: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80',
     ),
     Job(
       id: '3',
@@ -69,7 +69,7 @@ class _WorkScreenState extends State<WorkScreen> with TickerProviderStateMixin {
       rating: 4.7,
       applicants: 15,
       postedDate: '2 дня назад',
-      logoUrl: 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80', // Образование
+      logoUrl: 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80',
     ),
     Job(
       id: '4',
@@ -83,7 +83,7 @@ class _WorkScreenState extends State<WorkScreen> with TickerProviderStateMixin {
       experience: 'Без опыта',
       applicants: 35,
       postedDate: 'Сегодня',
-      logoUrl: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80', // Кофейня
+      logoUrl: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80',
     ),
     Job(
       id: '5',
@@ -98,7 +98,7 @@ class _WorkScreenState extends State<WorkScreen> with TickerProviderStateMixin {
       rating: 4.9,
       applicants: 8,
       postedDate: 'Вчера',
-      logoUrl: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80', // Дата центр
+      logoUrl: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80',
     ),
     Job(
       id: '6',
@@ -112,7 +112,7 @@ class _WorkScreenState extends State<WorkScreen> with TickerProviderStateMixin {
       experience: 'Без опыта',
       applicants: 42,
       postedDate: 'Сегодня',
-      logoUrl: 'https://images.unsplash.com/photo-1586880244406-556ebe35f282?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80', // Доставка
+      logoUrl: 'https://images.unsplash.com/photo-1586880244406-556ebe35f282?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80',
     ),
   ];
 
@@ -156,6 +156,8 @@ class _WorkScreenState extends State<WorkScreen> with TickerProviderStateMixin {
                   children: [
                     _buildTopBanner(isDark),
                     const SizedBox(height: 16),
+                    _buildDevelopmentBlock(isDark), // ✅ Блок "В разработке"
+                    const SizedBox(height: 24),
                     _buildJobsList(context, isDark),
                   ],
                 ),
@@ -165,6 +167,112 @@ class _WorkScreenState extends State<WorkScreen> with TickerProviderStateMixin {
         ),
       ),
       bottomNavigationBar: const BottomNav(),
+    );
+  }
+
+  Widget _buildDevelopmentBlock(bool isDark) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: GlassCard(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: isDark
+                      ? [const Color(0xFFFFA500).withOpacity(0.2), const Color(0xFFFF4500).withOpacity(0.2)]
+                      : [const Color(0xFFFFA500).withOpacity(0.1), const Color(0xFFFF4500).withOpacity(0.1)],
+                ),
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: Icon(
+                  Icons.construction,
+                  size: 40,
+                  color: isDark ? const Color(0xFFFFA500) : const Color(0xFFFF4500),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Раздел в разработке',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: isDark ? Colors.white : AppColors.cosmicBlack,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Мы работаем над улучшением сервиса\nСкоро здесь появятся новые функции',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                color: isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E),
+              ),
+            ),
+            const SizedBox(height: 16),
+            LinearProgressIndicator(
+              value: 0.65, // 65% готовности
+              backgroundColor: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                isDark ? const Color(0xFFFFA500) : const Color(0xFFFF4500),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Готовность: 65%',
+              style: TextStyle(
+                fontSize: 12,
+                color: isDark ? const Color(0xFFFFA500) : const Color(0xFFFF4500),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 16),
+
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFeatureChip({
+    required bool isDark,
+    required IconData icon,
+    required String label,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF2A2A3C) : Colors.grey.shade100,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isDark
+              ? const Color(0xFFFFA500).withOpacity(0.3)
+              : const Color(0xFFFF4500).withOpacity(0.3),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 14,
+            color: isDark ? const Color(0xFFFFA500) : const Color(0xFFFF4500),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              color: isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -384,7 +492,6 @@ class _WorkScreenState extends State<WorkScreen> with TickerProviderStateMixin {
     );
   }
 
-  // Новый метод для отображения логотипа компании
   Widget _buildCompanyLogo(String? logoUrl, bool isDark) {
     return Container(
       width: 56,
@@ -454,11 +561,9 @@ class _WorkScreenState extends State<WorkScreen> with TickerProviderStateMixin {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header с логотипом компании
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Заменяем цветной контейнер на логотип компании
                     _buildCompanyLogo(job.logoUrl, isDark),
                     const SizedBox(width: 12),
                     Expanded(
@@ -505,8 +610,6 @@ class _WorkScreenState extends State<WorkScreen> with TickerProviderStateMixin {
                   ],
                 ),
                 const SizedBox(height: 16),
-
-                // Salary
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(16),
@@ -538,8 +641,6 @@ class _WorkScreenState extends State<WorkScreen> with TickerProviderStateMixin {
                   ),
                 ),
                 const SizedBox(height: 16),
-
-                // Details Grid
                 Row(
                   children: [
                     Expanded(
@@ -582,8 +683,6 @@ class _WorkScreenState extends State<WorkScreen> with TickerProviderStateMixin {
                   ],
                 ),
                 const SizedBox(height: 16),
-
-                // Rating
                 if (job.rating != null)
                   Row(
                     children: [
@@ -615,8 +714,6 @@ class _WorkScreenState extends State<WorkScreen> with TickerProviderStateMixin {
                     ],
                   ),
                 const SizedBox(height: 16),
-
-                // Action Button
                 GestureDetector(
                   onTap: () {
                     HapticFeedback.mediumImpact();
@@ -738,7 +835,7 @@ class Job {
   final double? rating;
   final int applicants;
   final String postedDate;
-  final String? logoUrl; // Добавлено поле для логотипа
+  final String? logoUrl;
 
   Job({
     required this.id,
@@ -753,6 +850,6 @@ class Job {
     this.rating,
     required this.applicants,
     required this.postedDate,
-    this.logoUrl, // Добавлено поле для логотипа
+    this.logoUrl,
   });
 }

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'dart:ui' as ui;
-import 'package:provider/provider.dart';  // ✅ Добавить импорт
+import 'package:provider/provider.dart';
 import '../components/glass_card.dart';
 import '../router.dart';
 import '../models/quick_action.dart';
 import '../theme/app_colors.dart';
 import '../components/bottom_nav.dart';
-import '../providers/auth_provider.dart';  // ✅ Добавить импорт
+import '../providers/auth_provider.dart';
 
 class MainHub extends StatefulWidget {
   const MainHub({super.key});
@@ -115,13 +115,13 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
 
   void _openMenu() {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
-
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
       builder: (context) => _buildMenuSheet(authProvider),
     );
   }
+
 
   Widget _buildMenuSheet(AuthProvider authProvider) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -134,170 +134,204 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              margin: const EdgeInsets.only(top: 12, bottom: 8),
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: (isDark ? Colors.white : Colors.black).withOpacity(0.2),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-
-            // User info in menu
-            if (user != null) ...[
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 50,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: isDark
-                              ? [AppColors.electricCyan, AppColors.vibrantPurple]
-                              : [const Color(0xFF0088DD), const Color(0xFF8800DD)],
-                        ),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: Text(
-                          user.name?.isNotEmpty == true ? user.name![0].toUpperCase() : '?',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            user.name ?? 'Пользователь',
-                            style: TextStyle(
-                              color: isDark ? Colors.white : AppColors.cosmicBlack,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          Text(
-                            user.email,
-                            style: TextStyle(
-                              color: isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E),
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+        child: SingleChildScrollView(  // ✅ Добавлено!
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                margin: const EdgeInsets.only(top: 12, bottom: 8),
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: (isDark ? Colors.white : Colors.black).withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              Divider(color: isDark ? const Color(0xFF2A2A3C) : const Color(0xFFE0E0E0)),
 
-              // Quick stats in menu
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _buildMenuStat(
-                      value: '${stats['query_count'] ?? 0}',
-                      label: 'Запросов',
-                      isDark: isDark,
-                    ),
-                    _buildMenuStat(
-                      value: '${stats['streak_days'] ?? 0}',
-                      label: 'Дней',
-                      isDark: isDark,
-                    ),
-                    _buildMenuStat(
-                      value: '${stats['achievements_count'] ?? 0}',
-                      label: 'Наград',
-                      isDark: isDark,
-                    ),
-                  ],
+              if (user != null) ...[
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 50,
+                        height: 50,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: isDark
+                                ? [AppColors.electricCyan, AppColors.vibrantPurple]
+                                : [const Color(0xFF0088DD), const Color(0xFF8800DD)],
+                          ),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Center(
+                          child: Text(
+                            user.name?.isNotEmpty == true ? user.name![0].toUpperCase() : '?',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              user.name ?? 'Пользователь',
+                              style: TextStyle(
+                                color: isDark ? Colors.white : AppColors.cosmicBlack,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            Text(
+                              user.email,
+                              style: TextStyle(
+                                color: isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E),
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                Divider(color: isDark ? const Color(0xFF2A2A3C) : const Color(0xFFE0E0E0)),
+
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _buildMenuStat(
+                        value: '${stats['query_count'] ?? 0}',
+                        label: 'Запросов',
+                        isDark: isDark,
+                      ),
+                      _buildMenuStat(
+                        value: '${stats['streak_days'] ?? 0}',
+                        label: 'Дней',
+                        isDark: isDark,
+                      ),
+                      _buildMenuStat(
+                        value: '${stats['achievements_count'] ?? 0}',
+                        label: 'Наград',
+                        isDark: isDark,
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(color: isDark ? const Color(0xFF2A2A3C) : const Color(0xFFE0E0E0)),
+              ],
+
+              _buildMenuItem(
+                icon: Icons.person_outline,
+                title: 'Личный кабинет',
+                subtitle: 'Ваш профиль и статистика',
+                iconColor: isDark ? Colors.white : AppColors.cosmicBlack,
+                textColor: isDark ? Colors.white : AppColors.cosmicBlack,
+                onTap: () {
+                  Navigator.pop(context);
+                  _navigateToProfile();
+                },
               ),
-              Divider(color: isDark ? const Color(0xFF2A2A3C) : const Color(0xFFE0E0E0)),
+              _buildMenuItem(
+                icon: Icons.notifications_none,
+                title: 'Уведомления',
+                subtitle: 'Последние события',
+                iconColor: isDark ? Colors.white : AppColors.cosmicBlack,
+                textColor: isDark ? Colors.white : AppColors.cosmicBlack,
+                onTap: () {
+                  Navigator.pop(context);
+                  _navigateToNotifications();
+                },
+              ),
+              _buildMenuItem(
+                icon: Icons.celebration,
+                title: 'Развлечения',
+                subtitle: 'Кино, театр, концерты',
+                iconColor: const Color(0xFFAA00FF),
+                textColor: isDark ? Colors.white : AppColors.cosmicBlack,
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.pushNamed(context, AppRouter.entertainment);
+                },
+              ),
+              _buildMenuItem(
+                icon: Icons.work,
+                title: 'Работа',
+                subtitle: 'Вакансии и резюме',
+                iconColor: const Color(0xFF00E676),
+                textColor: isDark ? Colors.white : AppColors.cosmicBlack,
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.pushNamed(context, AppRouter.work);
+                },
+              ),
+              _buildMenuItem(
+                icon: Icons.settings_outlined,
+                title: 'Настройки',
+                subtitle: 'Настройки приложения',
+                iconColor: isDark ? Colors.white : AppColors.cosmicBlack,
+                textColor: isDark ? Colors.white : AppColors.cosmicBlack,
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.pushNamed(context, AppRouter.settings);
+                },
+              ),
+
+              ListTile(
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFF1A6B).withOpacity(0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.logout,
+                    color: Color(0xFFFF1A6B),
+                    size: 20,
+                  ),
+                ),
+                title: const Text(
+                  'Выйти',
+                  style: TextStyle(
+                    color: Color(0xFFFF1A6B),
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                trailing: const Icon(
+                  Icons.arrow_forward_ios,
+                  color: Color(0xFFFF1A6B),
+                  size: 16,
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _showLogoutDialog();
+                },
+              ),
+
+              const SizedBox(height: 20),
             ],
-
-            _buildMenuItem(
-              icon: Icons.person_outline,
-              title: 'Личный кабинет',
-              subtitle: 'Ваш профиль и статистика',
-              iconColor: isDark ? Colors.white : AppColors.cosmicBlack,
-              textColor: isDark ? Colors.white : AppColors.cosmicBlack,
-              onTap: () {
-                Navigator.pop(context);
-                _navigateToProfile();
-              },
-            ),
-            _buildMenuItem(
-              icon: Icons.notifications_none,
-              title: 'Уведомления',
-              subtitle: 'Последние события',
-              iconColor: isDark ? Colors.white : AppColors.cosmicBlack,
-              textColor: isDark ? Colors.white : AppColors.cosmicBlack,
-              onTap: () {
-                Navigator.pop(context);
-                _navigateToNotifications();
-              },
-            ),
-            _buildMenuItem(
-              icon: Icons.celebration,
-              title: 'Развлечения',
-              subtitle: 'Кино, театр, концерты',
-              iconColor: const Color(0xFFAA00FF),
-              textColor: isDark ? Colors.white : AppColors.cosmicBlack,
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.pushNamed(context, AppRouter.entertainment);
-              },
-            ),
-            _buildMenuItem(
-              icon: Icons.work,
-              title: 'Работа',
-              subtitle: 'Вакансии и резюме',
-              iconColor: const Color(0xFF00E676),
-              textColor: isDark ? Colors.white : AppColors.cosmicBlack,
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.pushNamed(context, AppRouter.work);
-              },
-            ),
-            _buildMenuItem(
-              icon: Icons.settings_outlined,
-              title: 'Настройки',
-              subtitle: 'Настройки приложения',
-              iconColor: isDark ? Colors.white : AppColors.cosmicBlack,
-              textColor: isDark ? Colors.white : AppColors.cosmicBlack,
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.pushNamed(context, AppRouter.settings);
-              },
-            ),
-            const SizedBox(height: 20),
-          ],
+          ),
         ),
       ),
     );
   }
-
   Widget _buildMenuStat({
     required String value,
     required String label,
     required bool isDark,
   }) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           value,
@@ -360,12 +394,70 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
     );
   }
 
+  void _showLogoutDialog() {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        return AlertDialog(
+          backgroundColor: isDark ? const Color(0xFF1A1A2E) : Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Text(
+            'Выход из аккаунта',
+            style: TextStyle(
+              color: isDark ? Colors.white : AppColors.cosmicBlack,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          content: Text(
+            'Вы уверены, что хотите выйти?',
+            style: TextStyle(
+              color: isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(
+                'Отмена',
+                style: TextStyle(
+                  color: isDark ? const Color(0xFFB0B0C0) : const Color(0xFF5A5A6E),
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                _logout();
+              },
+              child: const Text(
+                'Выйти',
+                style: TextStyle(
+                  color: Color(0xFFFF1A6B),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _logout() async {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    await authProvider.logout();
+    if (mounted) {
+      Navigator.pushReplacementNamed(context, AppRouter.login);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final screenWidth = MediaQuery.of(context).size.width;
     final isSmallScreen = screenWidth < 600;
-    final authProvider = Provider.of<AuthProvider>(context); // ✅ Получаем провайдер
+    final authProvider = Provider.of<AuthProvider>(context);
     final user = authProvider.user;
     final stats = authProvider.stats;
 
@@ -375,24 +467,60 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
         child: Stack(
           children: [
             _buildAnimatedBackground(isDark),
-            SingleChildScrollView(
-              padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
-              child: Column(
-                children: [
-                  const SizedBox(height: 12),
-                  _buildTopNavigation(isDark, user, stats), // ✅ Передаем user и stats
-                  const SizedBox(height: 24),
-                  _buildWeatherWidget(isDark),
-                  const SizedBox(height: 24),
-                  _buildQuickActions(isDark),
-                  const SizedBox(height: 24),
-                  _buildVoiceInput(isDark),
-                  const SizedBox(height: 24),
-                  _buildContextWidgets(isDark),
-                  const SizedBox(height: 24),
-                  _buildEventFeed(isDark),
-                ],
-              ),
+
+            LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  padding: EdgeInsets.only(
+                    left: isSmallScreen ? 16 : 24,
+                    right: isSmallScreen ? 16 : 24,
+                    bottom: 80,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight - 80,
+                    ),
+                    child: IntrinsicHeight(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 12),
+                          _buildTopNavigation(isDark, user, stats),
+                          const SizedBox(height: 24),
+                          _buildWeatherWidget(isDark),
+                          const SizedBox(height: 24),
+
+                          // ✅ Фиксированная высота для быстрых действий
+                          SizedBox(
+                            height: 120,
+                            child: _buildQuickActions(isDark),
+                          ),
+
+                          const SizedBox(height: 24),
+                          _buildVoiceInput(isDark),
+                          const SizedBox(height: 24),
+
+                          // ✅ Убираем лишние отступы внутри _buildContextWidgets
+                          _buildContextWidgets(isDark),
+
+                          const SizedBox(height: 24),
+
+                          // ✅ Ограничиваем высоту событий
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxHeight: 200,
+                            ),
+                            child: _buildEventFeed(isDark),
+                          ),
+
+                          const SizedBox(height: 30),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
           ],
         ),
@@ -400,7 +528,6 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
       bottomNavigationBar: const BottomNav(),
     );
   }
-
   Widget _buildAnimatedBackground(bool isDark) {
     return AnimatedBuilder(
       animation: Listenable.merge([_bgAnimation1, _bgAnimation2]),
@@ -519,7 +646,6 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
                 ),
               ],
             ),
-            // Profile icon with user initial
             GestureDetector(
               onTap: _navigateToProfile,
               child: Container(
@@ -616,16 +742,13 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
   }
 
   Widget _buildQuickActions(bool isDark) {
-    return SizedBox(
-      height: 120,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        itemCount: _quickActions.length,
-        itemBuilder: (context, index) {
-          final action = _quickActions[index];
-          return _buildQuickActionItem(action, index, isDark);
-        },
-      ),
+    return ListView.builder(
+      scrollDirection: Axis.horizontal,
+      itemCount: _quickActions.length,
+      itemBuilder: (context, index) {
+        final action = _quickActions[index];
+        return _buildQuickActionItem(action, index, isDark);
+      },
     );
   }
 
@@ -639,6 +762,7 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
       child: Container(
         margin: const EdgeInsets.only(right: 16),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               width: 80,
@@ -687,6 +811,7 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
           padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Row(
                 children: [
@@ -709,6 +834,7 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Row(
                           children: [
@@ -838,37 +964,21 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
   }
 
   Widget _buildContextWidgets(bool isDark) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final bool isNarrow = constraints.maxWidth < 600;
-
-        if (isNarrow) {
-          return Column(
-            children: [
-              _buildParkingWidget(isDark),
-              const SizedBox(height: 16),
-              _buildMfcWidget(isDark),
-            ],
-          );
-        } else {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: _buildParkingWidget(isDark)),
-              const SizedBox(width: 16),
-              Expanded(child: _buildMfcWidget(isDark)),
-            ],
-          );
-        }
-      },
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildParkingWidget(isDark),
+        const SizedBox(height: 16),
+        _buildMfcWidget(isDark),
+      ],
     );
   }
 
   Widget _buildParkingWidget(bool isDark) {
     return GlassCard(
       padding: const EdgeInsets.all(20),
-      onTap: () => Navigator.pushNamed(context, AppRouter.tasks),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -935,7 +1045,7 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
               borderRadius: BorderRadius.circular(24),
             ),
             child: TextButton(
-              onPressed: () {},
+              onPressed: () => Navigator.pushNamed(context, AppRouter.tasks),
               style: TextButton.styleFrom(
                 foregroundColor: isDark ? AppColors.electricCyan : const Color(0xFF0088DD),
                 padding: const EdgeInsets.symmetric(vertical: 12),
@@ -962,8 +1072,8 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
   Widget _buildMfcWidget(bool isDark) {
     return GlassCard(
       padding: const EdgeInsets.all(20),
-      onTap: () => Navigator.pushNamed(context, AppRouter.map),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -1030,7 +1140,7 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
               borderRadius: BorderRadius.circular(24),
             ),
             child: TextButton(
-              onPressed: () {},
+              onPressed: () => Navigator.pushNamed(context, AppRouter.map),
               style: TextButton.styleFrom(
                 foregroundColor: isDark ? Colors.white : AppColors.cosmicBlack,
                 padding: const EdgeInsets.symmetric(vertical: 12),
@@ -1052,14 +1162,18 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
 
   Widget _buildEventFeed(bool isDark) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Важные события',
-          style: TextStyle(
-            color: isDark ? AppColors.white : AppColors.cosmicBlack,
-            fontSize: 18,
-            fontWeight: FontWeight.w500,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(
+            'Важные события',
+            style: TextStyle(
+              color: isDark ? AppColors.white : AppColors.cosmicBlack,
+              fontSize: 18,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -1116,6 +1230,7 @@ class _MainHubState extends State<MainHub> with TickerProviderStateMixin {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   title,

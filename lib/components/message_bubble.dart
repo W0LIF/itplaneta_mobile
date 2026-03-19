@@ -45,11 +45,11 @@ class MessageBubble extends StatelessWidget {
               border: isUser
                   ? null
                   : Border.all(
-                color: AppColors.electricCyan.withValues(alpha: 0.3), // ИСПРАВЛЕНО
+                color: AppColors.electricCyan.withValues(alpha: 0.3),
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.2), // ИСПРАВЛЕНО
+                  color: Colors.black.withValues(alpha: 0.2),
                   blurRadius: 20,
                   offset: const Offset(0, 5),
                 ),
@@ -160,7 +160,7 @@ class MessageBubble extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppColors.cosmicBlack.withValues(alpha: 0.5), // ИСПРАВЛЕНО
+              color: AppColors.cosmicBlack.withValues(alpha: 0.5),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Column(

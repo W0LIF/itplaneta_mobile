@@ -8,7 +8,7 @@ class BottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final ModalRoute? currentRoute = ModalRoute.of(context);
     final String routeName = currentRoute?.settings.name ?? '';
-    final isDark = true; // TODO: заменить на ThemeProvider
+    final isDark = true;
 
     if (routeName == '/' || routeName == 'onboarding') {
       return const SizedBox.shrink();
@@ -47,7 +47,7 @@ class BottomNav extends StatelessWidget {
               bottom: MediaQuery.of(context).padding.bottom,
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
                 _NavItem(
                   path: '/hub',
@@ -81,7 +81,6 @@ class BottomNav extends StatelessWidget {
                   isDark: isDark,
                   onTap: () => Navigator.pushReplacementNamed(context, '/map'),
                 ),
-
               ],
             ),
           ),
@@ -159,9 +158,11 @@ class _NavItemState extends State<_NavItem> with SingleTickerProviderStateMixin 
           return Transform.scale(
             scale: scale,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              width: 70,
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Stack(
                     clipBehavior: Clip.none,
@@ -169,13 +170,13 @@ class _NavItemState extends State<_NavItem> with SingleTickerProviderStateMixin 
                       // Active indicator line
                       if (widget.isActive)
                         Positioned(
-                          top: -12,
+                          top: -8,
                           left: 0,
                           right: 0,
                           child: Center(
                             child: Container(
-                              width: 48,
-                              height: 4,
+                              width: 40,
+                              height: 3,
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
                                   colors: [gradientStart, gradientEnd],
@@ -187,52 +188,47 @@ class _NavItemState extends State<_NavItem> with SingleTickerProviderStateMixin 
                         ),
 
                       // Icon with glow effect
-                      Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          // Glow animation
-                          if (widget.isActive)
-                            AnimatedBuilder(
-                              animation: _pulseController,
-                              builder: (context, child) {
-                                return Container(
-                                  width: 32,
-                                  height: 32,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: gradientStart.withOpacity(
-                                      0.1 + _pulseController.value * 0.2,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: gradientStart.withOpacity(
-                                          0.1 + _pulseController.value * 0.2,
-                                        ),
-                                        blurRadius: 12,
-                                        spreadRadius: 2,
+                      SizedBox(
+                        width: 32,
+                        height: 32,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            // Glow animation
+                            if (widget.isActive)
+                              AnimatedBuilder(
+                                animation: _pulseController,
+                                builder: (context, child) {
+                                  return Container(
+                                    width: 28,
+                                    height: 28,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: gradientStart.withOpacity(
+                                        0.1 + _pulseController.value * 0.2,
                                       ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
+                                    ),
+                                  );
+                                },
+                              ),
 
-                          // Icon
-                          Icon(
-                            widget.icon,
-                            color: widget.isActive ? activeColor : inactiveColor,
-                            size: 24,
-                          ),
-                        ],
+                            // Icon
+                            Icon(
+                              widget.icon,
+                              color: widget.isActive ? activeColor : inactiveColor,
+                              size: 22,
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 2),
                   Text(
                     widget.label,
                     style: TextStyle(
                       color: widget.isActive ? activeTextColor : inactiveColor,
-                      fontSize: 12,
+                      fontSize: 10,
                       fontWeight: widget.isActive ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),
