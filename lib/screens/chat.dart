@@ -26,6 +26,7 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
 
   bool _isLoading = false;
   String? _errorMessage;
+  bool _isAuthenticated = false; // Добавляем флаг авторизации
 
   @override
   void initState() {
@@ -59,6 +60,28 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
         ),
       ),
     );
+
+    // Проверяем авторизацию пользователя
+    _checkAuthStatus();
+  }
+
+  // Метод для проверки статуса авторизации
+  void _checkAuthStatus() {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    setState(() {
+      _isAuthenticated = authProvider.isAuthenticated;
+    });
+  }
+
+  // Метод для возврата на нужный экран
+  void _handleBack() {
+    if (_isAuthenticated) {
+      // Авторизован → на главный экран (hub)
+      Navigator.pushReplacementNamed(context, AppRouter.hub);
+    } else {
+      // Не авторизован (демо-режим) → на демо-экран
+      Navigator.pushReplacementNamed(context, '/demo');
+    }
   }
 
   @override
@@ -80,7 +103,6 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
     }
   }
 
-  // ✅ ИСПРАВЛЕНО: отправка запроса к реальному API
   Future<void> _handleSend() async {
     if (_inputController.text.trim().isEmpty || _isLoading) return;
 
@@ -122,6 +144,9 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
         // Обновляем статистику в AuthProvider
         final authProvider = Provider.of<AuthProvider>(context, listen: false);
         await authProvider.loadUserData();
+
+        // Обновляем статус авторизации
+        _checkAuthStatus();
       }
     } catch (e) {
       if (mounted) {
@@ -204,8 +229,9 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
+                // ИСПРАВЛЕНА КНОПКА НАЗАД
                 GestureDetector(
-                  onTap: () => Navigator.pushReplacementNamed(context, AppRouter.hub),
+                  onTap: _handleBack, // Используем новый метод
                   child: Container(
                     width: 40,
                     height: 40,
