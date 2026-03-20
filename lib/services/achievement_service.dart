@@ -5,7 +5,6 @@ import '../utils/storage.dart';
 
 class AchievementService {
   final ApiClient _apiClient = ApiClient();
-  // Убираем baseUrl
 
   Future<List<Achievement>> getAchievements() async {
     try {
@@ -16,6 +15,7 @@ class AchievementService {
           .map((json) => Achievement.fromJson(json))
           .toList();
     } catch (e) {
+      print('Error getting achievements: $e');
       return await Storage.getAchievements() ?? [];
     }
   }
@@ -36,6 +36,7 @@ class AchievementService {
 
       return stats;
     } catch (e) {
+      print('Error getting stats: $e');
       final cachedStats = await Storage.getStats();
       if (cachedStats != null) {
         return {
@@ -55,14 +56,18 @@ class AchievementService {
     }
   }
 
-  Future<Map<String, dynamic>> sendBotQuery(String query) async {
+  Future<Map<String, dynamic>> sendBotQuery(String query, String city) async {
     try {
+      print('🚀 Sending query to server: $query, city: $city');
+
       final response = await _apiClient.post(
         '/bot/query',
-        body: {'query': query},
+        body: {'query': query, 'city': city},
       );
 
+      print('✅ Server response status: ${response.statusCode}');
       final data = jsonDecode(response.body);
+      print('✅ Server response keys: ${data.keys}');
 
       await Storage.addToHistory({
         'query': query,
@@ -80,6 +85,7 @@ class AchievementService {
             : [],
       };
     } catch (e) {
+      print('❌ Error in sendBotQuery: $e');
       throw Exception('Ошибка отправки запроса: $e');
     }
   }
@@ -99,6 +105,7 @@ class AchievementService {
 
       return history;
     } catch (e) {
+      print('Error getting history: $e');
       return await Storage.getHistory();
     }
   }

@@ -5,8 +5,12 @@ import '../models/user.dart';
 import '../utils/storage.dart';
 
 class AuthService {
-  // Используем ApiClient для всех запросов
   final ApiClient _apiClient = ApiClient();
+
+  // Метод для загрузки токена
+  Future<void> loadToken() async {
+    await _apiClient.loadToken();
+  }
 
   Future<Map<String, dynamic>> register({
     required String email,
@@ -15,7 +19,6 @@ class AuthService {
     String? phone,
   }) async {
     try {
-      // Используем http напрямую для регистрации (без токена)
       final response = await http.post(
         Uri.parse('${ApiClient.baseUrl}/auth/register'),
         headers: {'Content-Type': 'application/json'},
@@ -52,12 +55,14 @@ class AuthService {
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
+        print('✅ Login successful, token: ${data['token'].substring(0, 20)}...');
         await _apiClient.setToken(data['token']);
         return data;
       } else {
         throw Exception('Неверный email или пароль');
       }
     } catch (e) {
+      print('❌ Login error: $e');
       throw Exception('Ошибка сети: $e');
     }
   }
@@ -114,11 +119,12 @@ class AuthService {
 
   Future<User?> validateToken() async {
     try {
-      await _apiClient.loadToken();
       final response = await _apiClient.get('/auth/validate');
       final data = jsonDecode(response.body);
-      return User.fromJson(data);
+      print('✅ Token is valid');
+      return User.fromJson(data['user']);
     } catch (e) {
+      print('❌ Token validation failed: $e');
       return null;
     }
   }

@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';  // ✅ Этот импорт нужен
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user.dart';
 import '../models/achievement.dart';
 
@@ -9,8 +9,8 @@ class Storage {
   static const String _keyHistory = 'query_history';
   static const String _keyAchievements = 'achievements';
   static const int _maxHistoryItems = 100;
+  static const String _keyCurrentCity = 'current_city';
 
-  // User methods
   static Future<void> saveUser(User user) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyUser, jsonEncode(user.toJson()));
@@ -25,7 +25,6 @@ class Storage {
     return null;
   }
 
-  // Stats methods
   static Future<void> saveStats(Map<String, dynamic> stats) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyStats, jsonEncode(stats));
@@ -40,7 +39,6 @@ class Storage {
     return null;
   }
 
-  // History methods
   static Future<void> addToHistory(Map<String, dynamic> item) async {
     final prefs = await SharedPreferences.getInstance();
     final history = await getHistory();
@@ -67,7 +65,6 @@ class Storage {
     await prefs.setString(_keyHistory, jsonEncode(history));
   }
 
-  // Achievements methods
   static Future<void> saveAchievements(List<Achievement> achievements) async {
     final prefs = await SharedPreferences.getInstance();
     final data = achievements.map((a) => {
@@ -92,5 +89,15 @@ class Storage {
   static Future<void> clearAll() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
+  }
+
+  static Future<void> saveCurrentCity(String city) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyCurrentCity, city);
+  }
+
+  static Future<String?> getCurrentCity() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_keyCurrentCity);
   }
 }

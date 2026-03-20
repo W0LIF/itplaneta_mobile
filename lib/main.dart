@@ -2,15 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'router.dart';
 import 'providers/theme_provider.dart';
-import 'providers/auth_provider.dart';  // ✅ Добавляем AuthProvider
+import 'providers/auth_provider.dart';
 import 'theme/app_colors.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Создаем и инициализируем AuthProvider ДО запуска приложения
+  final authProvider = AuthProvider();
+  await authProvider.checkAuthStatus();
+
   runApp(
-    MultiProvider(  // Меняем на MultiProvider для нескольких провайдеров
+    MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
-        ChangeNotifierProvider(create: (_) => AuthProvider()), // ✅ Добавляем AuthProvider
+        ChangeNotifierProvider.value(value: authProvider), // Сохраняем состояние
       ],
       child: const MyApp(),
     ),
@@ -23,6 +29,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
+    final authProvider = Provider.of<AuthProvider>(context, listen: true); // listen: true для обновлений
 
     return MaterialApp(
       title: 'City Assistant',
@@ -77,7 +84,7 @@ class MyApp extends StatelessWidget {
         ),
       ),
       themeMode: themeProvider.themeMode,
-      initialRoute: AppRouter.login,
+      initialRoute: authProvider.isAuthenticated ? AppRouter.hub : AppRouter.login,
       onGenerateRoute: AppRouter.generateRoute,
       navigatorKey: NavigationService.navigatorKey,
     );

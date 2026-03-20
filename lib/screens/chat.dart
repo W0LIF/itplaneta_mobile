@@ -8,7 +8,6 @@ import '../router.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import '../providers/auth_provider.dart';
-import '../services/achievement_service.dart';
 
 class Chat extends StatefulWidget {
   const Chat({super.key});
@@ -26,7 +25,7 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
 
   bool _isLoading = false;
   String? _errorMessage;
-  bool _isAuthenticated = false; // Добавляем флаг авторизации
+  bool _isAuthenticated = false;
 
   @override
   void initState() {
@@ -41,6 +40,11 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
       vsync: this,
       duration: const Duration(seconds: 2),
     )..repeat(reverse: true);
+
+    // Проверяем авторизацию
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkAuthStatus();
+    });
 
     // Приветственное сообщение
     _messages.add(
@@ -60,26 +64,27 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
         ),
       ),
     );
+  }
 
-    // Проверяем авторизацию пользователя
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
     _checkAuthStatus();
   }
 
-  // Метод для проверки статуса авторизации
   void _checkAuthStatus() {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    setState(() {
-      _isAuthenticated = authProvider.isAuthenticated;
-    });
+    if (mounted) {
+      setState(() {
+        _isAuthenticated = authProvider.isAuthenticated;
+      });
+    }
   }
 
-  // Метод для возврата на нужный экран
   void _handleBack() {
     if (_isAuthenticated) {
-      // Авторизован → на главный экран (hub)
       Navigator.pushReplacementNamed(context, AppRouter.hub);
     } else {
-      // Не авторизован (демо-режим) → на демо-экран
       Navigator.pushReplacementNamed(context, '/demo');
     }
   }
@@ -107,8 +112,20 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
     if (_inputController.text.trim().isEmpty || _isLoading) return;
 
     final userMessage = _inputController.text;
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
 
-    // Добавляем сообщение пользователя
+    if (!authProvider.isAuthenticated) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Пожалуйста, войдите в аккаунт для использования чата'),
+          backgroundColor: Colors.orange,
+          duration: Duration(seconds: 3),
+        ),
+      );
+      Navigator.pushReplacementNamed(context, AppRouter.login);
+      return;
+    }
+
     setState(() {
       _messages.add(Message(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -122,12 +139,10 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
     _scrollToBottom();
 
     try {
-      // Отправляем запрос к боту через AchievementService
-      final result = await achievementService.sendBotQuery(userMessage);
+      final result = await authProvider.sendBotQuery(userMessage);
 
-      if (mounted) {
+      if (mounted && result != null) {
         setState(() {
-          // Добавляем ответ ассистента
           _messages.add(Message(
             id: (DateTime.now().millisecondsSinceEpoch + 1).toString(),
             type: MessageType.assistant,
@@ -136,20 +151,10 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
           _isLoading = false;
         });
 
-        // Показываем уведомление о новых достижениях
         if (result['new_achievements'] != null && result['new_achievements'].isNotEmpty) {
           _showAchievementNotification(result['new_achievements']);
         }
-
-        // Обновляем статистику в AuthProvider
-        final authProvider = Provider.of<AuthProvider>(context, listen: false);
-        await authProvider.loadUserData();
-
-        // Обновляем статус авторизации
-        _checkAuthStatus();
-      }
-    } catch (e) {
-      if (mounted) {
+      } else if (mounted) {
         setState(() {
           _messages.add(Message(
             id: (DateTime.now().millisecondsSinceEpoch + 1).toString(),
@@ -157,8 +162,27 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
             content: 'Извините, произошла ошибка. Пожалуйста, попробуйте позже.',
           ));
           _isLoading = false;
-          _errorMessage = e.toString();
         });
+      }
+    } catch (e) {
+      print('Error in _handleSend: $e');
+      if (mounted) {
+        setState(() {
+          _messages.add(Message(
+            id: (DateTime.now().millisecondsSinceEpoch + 1).toString(),
+            type: MessageType.assistant,
+            content: 'Ошибка: ${e.toString()}',
+          ));
+          _isLoading = false;
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Ошибка: ${e.toString()}'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 3),
+          ),
+        );
       }
     }
 
@@ -212,6 +236,22 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
   Widget _buildHeader(bool isDark, AuthProvider authProvider) {
     final stats = authProvider.stats;
     final queryCount = stats['query_count'] ?? 0;
+    final currentCity = authProvider.currentCity;
+
+    String cityDisplayName = '';
+    switch (currentCity) {
+      case 'samara':
+        cityDisplayName = 'Самара';
+        break;
+      case 'moscow':
+        cityDisplayName = 'Москва';
+        break;
+      case 'spb':
+        cityDisplayName = 'Санкт-Петербург';
+        break;
+      default:
+        cityDisplayName = 'Самара';
+    }
 
     return Container(
       decoration: BoxDecoration(
@@ -229,9 +269,8 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                // ИСПРАВЛЕНА КНОПКА НАЗАД
                 GestureDetector(
-                  onTap: _handleBack, // Используем новый метод
+                  onTap: _handleBack,
                   child: Container(
                     width: 40,
                     height: 40,
@@ -292,13 +331,33 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'AI Помощник',
-                        style: TextStyle(
-                          color: AppColors.white,
-                          fontWeight: FontWeight.w500,
-                          fontSize: 16,
-                        ),
+                      Row(
+                        children: [
+                          const Text(
+                            'AI Помощник',
+                            style: TextStyle(
+                              color: AppColors.white,
+                              fontWeight: FontWeight.w500,
+                              fontSize: 16,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppColors.vibrantPurple.withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              cityDisplayName,
+                              style: const TextStyle(
+                                color: AppColors.vibrantPurple,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       Row(
                         children: [
@@ -317,7 +376,7 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            'онлайн • Самара',
+                            'онлайн • $cityDisplayName',
                             style: TextStyle(
                               color: AppColors.emerald,
                               fontSize: 12,
@@ -344,22 +403,148 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
                     ],
                   ),
                 ),
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF2A2A3C),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.more_vert,
-                    color: AppColors.white,
-                    size: 20,
+                GestureDetector(
+                  onTap: () => _showCitySelector(context, authProvider),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2A2A3C),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.location_on,
+                      color: AppColors.white,
+                      size: 20,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  void _showCitySelector(BuildContext context, AuthProvider authProvider) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1A1A2E),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return Container(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Выберите город',
+                style: TextStyle(
+                  color: AppColors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 20),
+              _buildCityOption(
+                context: context,
+                city: 'samara',
+                name: 'Самара',
+                icon: '🏙️',
+                currentCity: authProvider.currentCity,
+                authProvider: authProvider,
+              ),
+              _buildCityOption(
+                context: context,
+                city: 'moscow',
+                name: 'Москва',
+                icon: '⭐',
+                currentCity: authProvider.currentCity,
+                authProvider: authProvider,
+              ),
+              _buildCityOption(
+                context: context,
+                city: 'spb',
+                name: 'Санкт-Петербург',
+                icon: '🌉',
+                currentCity: authProvider.currentCity,
+                authProvider: authProvider,
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCityOption({
+    required BuildContext context,
+    required String city,
+    required String name,
+    required String icon,
+    required String currentCity,
+    required AuthProvider authProvider,
+  }) {
+    final isSelected = currentCity == city;
+
+    return GestureDetector(
+      onTap: () {
+        authProvider.setCity(city);
+        Navigator.pop(context);
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Город изменен на $name'),
+            duration: const Duration(seconds: 2),
+            backgroundColor: AppColors.emerald,
+          ),
+        );
+
+        setState(() {
+          _messages.add(Message(
+            id: DateTime.now().millisecondsSinceEpoch.toString(),
+            type: MessageType.assistant,
+            content: '✅ Город изменен на $name. Теперь я буду отвечать с учетом информации о $name.',
+          ));
+        });
+        _scrollToBottom();
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.vibrantPurple.withOpacity(0.2) : const Color(0xFF2A2A3C),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? AppColors.vibrantPurple : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child: Row(
+          children: [
+            Text(icon, style: const TextStyle(fontSize: 24)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                name,
+                style: const TextStyle(
+                  color: AppColors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            if (isSelected)
+              const Icon(
+                Icons.check_circle,
+                color: AppColors.vibrantPurple,
+                size: 24,
+              ),
+          ],
         ),
       ),
     );
@@ -371,7 +556,6 @@ class _ChatState extends State<Chat> with TickerProviderStateMixin {
       padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
       itemCount: _messages.length + (_isLoading ? 1 : 0),
       itemBuilder: (context, index) {
-        // Показываем индикатор загрузки
         if (_isLoading && index == _messages.length) {
           return Padding(
             padding: const EdgeInsets.only(bottom: 16),
