@@ -45,6 +45,8 @@ dependencies:
   provider: ^6.1.1
   shared_preferences: ^2.2.2
   image_picker: ^1.0.5
+  yandex_mapkit: ^4.2.1
+  url_launcher: ^6.3.2
 ```
 
 ##  Инструкция по сборке и компиляции
