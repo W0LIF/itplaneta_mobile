@@ -22,6 +22,14 @@
  **Кира** - Backend Developer  
  **Аня** - Frontend Developer 
 
+## Ссылки на гитхаб
+```
+Frontend
+https://github.com/W0LIF/itplaneta_mobile 
+Backend развернут в онлайне на Railway
+https://github.com/W0LIF/backendsql
+```
+
 ## Технологии и версии
 
 ### **Flutter & Dart**
