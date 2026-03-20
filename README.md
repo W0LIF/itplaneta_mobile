@@ -129,3 +129,7 @@ flutter run -d chrome        # Web
 flutter run -d windows       # Windows
 flutter run -d android       # Android (подключенное устройство или эмулятор)
 ```
+### **тестовые данные для входа**
+**Почта: test@gmail.com**
+**Пароль: test1234**
+
