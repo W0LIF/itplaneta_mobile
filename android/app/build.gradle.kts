@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.example.itplaneta_mobile"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -24,10 +24,11 @@ android {
         applicationId = "com.example.itplaneta_mobile"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        minSdk = 26
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["YANDEX_MAPKIT_API_KEY"] = "c58702b1-c779-4889-83e6-f9c9e61967d1"
     }
 
     buildTypes {
@@ -41,4 +42,8 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies{
+    implementation("com.yandex.android:maps.mobile:4.33.0-full")
 }
